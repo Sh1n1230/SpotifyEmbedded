@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { moodCache, nowPlayingCache, setDurableStore, type DurableStore } from '../cache/index.js';
 import { collectNowPlaying } from '../core/collect.js';
 import {
-  RANKING_MOOD_BASIS_SIZE,
-  RANKING_MOOD_MAX_NEWCOMERS,
+  RANKING_MOOD_REFRESH_DENOMINATOR,
+  rankingMoodRefreshThreshold,
   resolveRankingMood,
   type RankingMoodRecord,
 } from '../core/rankingMood.js';
@@ -619,8 +619,8 @@ describe('要件6: ランキングにもムード文が付くが、顔ぶれが�
     });
 
     /** 前回の結果を根拠に、今のランキングのムード文を決める（generate が毎回やること）。 */
-    async function resolveFor(tracks: TopTrackEntry[], range: TopTracksRange = 'short_term') {
-      record = await resolveRankingMood(range, tracks, record);
+    async function resolveFor(tracks: TopTrackEntry[], range: TopTracksRange = 'short_term', count = 10) {
+      record = await resolveRankingMood(range, tracks, count, record);
       return record;
     }
 
@@ -646,7 +646,7 @@ describe('要件6: ランキングにもムード文が付くが、顔ぶれが�
       expect(prompt).toContain('集計期間: 直近6か月');
       expect(prompt).toContain('1. Song 1 / Neon District');
       expect(prompt).toContain('10. Song 10');
-      // 根拠は上位10曲まで。それより下は渡さない。
+      // 根拠は表示件数（ここでは10）まで。それより下は渡さない。
       expect(prompt).not.toContain('Song 11');
       expect(prompt).not.toContain('ジャンル');
       // 曲名は <data> の中、こちらで決めた集計期間は外
@@ -674,7 +674,7 @@ describe('要件6: ランキングにもムード文が付くが、顔ぶれが�
       expect(again?.mood).toEqual({ text: '一回目の文', generated_at: NOW_ISO, model: 'spec-model' });
     });
 
-    it('取得件数（limit）が違っても、上位10曲が同じなら同じ文を使う', async () => {
+    it('取得件数（limit）が違っても、上位 count 曲が同じなら同じ文を使う', async () => {
       await resolveFor(entries(...TOP10, ...Array.from({ length: 40 }, (_, i) => 11 + i)));
 
       thenLlmReplies('二回目の文');
@@ -693,28 +693,63 @@ describe('要件6: ランキングにもムード文が付くが、顔ぶれが�
       expect(again?.mood.text).toBe('一回目の文');
     });
 
-    it('新顔が2曲までなら使い回し、3曲目で作り直す', async () => {
-      await resolveFor(entries(...TOP10));
+    it.each([
+      [1, 1],
+      [3, 1],
+      [5, 2],
+      [10, 4],
+      [50, 17],
+    ])('表示件数 %i なら、新顔が %i 曲（1/3 以上）になったら作り直す', (count, threshold) => {
+      expect(rankingMoodRefreshThreshold(count)).toBe(threshold);
+    });
+
+    it.each([3, 5, 10])('表示件数 %i: 新顔が閾値の1つ手前までなら使い回し、閾値で作り直す', async (count) => {
+      const top = Array.from({ length: count }, (_, i) => i + 1);
+      const threshold = rankingMoodRefreshThreshold(count);
+      /** 下から n 曲を新顔（101〜）に入れ替えた顔ぶれ */
+      const withNewcomers = (n: number) => [...top.slice(0, count - n), ...Array.from({ length: n }, (_, i) => 101 + i)];
+      await resolveFor(entries(...top), 'short_term', count);
       thenLlmReplies('二回目の文');
 
-      const two = await resolveFor(entries(1, 2, 3, 4, 5, 6, 7, 8, 21, 22));
-      expect(two?.mood.text).toBe('一回目の文');
+      const below = await resolveFor(entries(...withNewcomers(threshold - 1)), 'short_term', count);
+      expect(below?.mood.text).toBe('一回目の文');
 
-      const three = await resolveFor(entries(1, 2, 3, 4, 5, 6, 7, 21, 22, 23));
+      const reached = await resolveFor(entries(...withNewcomers(threshold)), 'short_term', count);
+      expect(reached?.mood.text).toBe('二回目の文');
+    });
+
+    it('根拠は表示件数の曲だけ。それより下の曲が入れ替わっても作り直さない', async () => {
+      await resolveFor(entries(...TOP10), 'short_term', 3);
+      thenLlmReplies('二回目の文');
+
+      const again = await resolveFor(entries(1, 2, 3, 21, 22, 23, 24, 25, 26, 27), 'short_term', 3);
+
+      expect(again?.mood.text).toBe('一回目の文');
+      expect(again?.track_ids).toEqual(['track-1', 'track-2', 'track-3']);
+    });
+
+    it('表示件数が違えば別物として作り直す', async () => {
+      await resolveFor(entries(...TOP10), 'short_term', 5);
+
+      thenLlmReplies('二回目の文');
+      const three = await resolveFor(entries(...TOP10), 'short_term', 3);
+
       expect(three?.mood.text).toBe('二回目の文');
+      expect(three?.count).toBe(3);
     });
 
     it('比べる相手は生成時点の顔ぶれなので、少しずつの入れ替わりも積み重なれば作り直す', async () => {
       await resolveFor(entries(...TOP10));
       thenLlmReplies('二回目の文');
 
-      // 1曲ずつ入れ替わる。直前との差は常に1曲だが、生成時点からは3曲目で閾値を超える。
+      // 1曲ずつ入れ替わる。直前との差は常に1曲だが、生成時点からは4曲目（10曲の 1/3 以上）で作り直す。
       const r1 = await resolveFor(entries(1, 2, 3, 4, 5, 6, 7, 8, 9, 21));
       const r2 = await resolveFor(entries(1, 2, 3, 4, 5, 6, 7, 8, 21, 22));
       const r3 = await resolveFor(entries(1, 2, 3, 4, 5, 6, 7, 21, 22, 23));
+      const r4 = await resolveFor(entries(1, 2, 3, 4, 5, 6, 21, 22, 23, 24));
 
-      expect([r1, r2].map((r) => r?.mood.text)).toEqual(['一回目の文', '一回目の文']);
-      expect(r3?.mood.text).toBe('二回目の文');
+      expect([r1, r2, r3].map((r) => r?.mood.text)).toEqual(['一回目の文', '一回目の文', '一回目の文']);
+      expect(r4?.mood.text).toBe('二回目の文');
     });
 
     it('期間が違えば別物として作り直す', async () => {
@@ -816,12 +851,16 @@ describe('要件6: ランキングにもムード文が付くが、顔ぶれが�
       expect(read('ranking.svg')).toContain('一回目の文');
       expect(read('index.html')).toContain('一回目の文');
 
-      const snapshot = JSON.parse(read('snapshot.json')) as { ranking_mood: unknown };
-      expect(snapshot.ranking_mood).toEqual({
-        range: 'short_term',
-        track_ids: TOP10.map((n) => `track-${n}`),
-        mood: { text: '一回目の文', generated_at: NOW_ISO, model: 'spec-model' },
-      });
+      // 根拠は表示している上位5曲（count: 5）
+      const snapshot = JSON.parse(read('snapshot.json')) as { ranking_moods: unknown };
+      expect(snapshot.ranking_moods).toEqual([
+        {
+          range: 'short_term',
+          count: 5,
+          track_ids: [1, 2, 3, 4, 5].map((n) => `track-${n}`),
+          mood: { text: '一回目の文', generated_at: NOW_ISO, model: 'spec-model' },
+        },
+      ]);
     });
 
     it('次の実行で顔ぶれが同じなら、LLM を呼ばずに前回の文を使う', async () => {
@@ -847,23 +886,68 @@ describe('要件6: ランキングにもムード文が付くが、顔ぶれが�
       givenTopTracks(ranking(...TOP10));
       await runGenerate();
 
-      nextRun(ranking(1, 2, 3, 4, 5, 6, 21, 22, 23, 24));
+      // 上位5曲のうち2曲（1/3 以上）が新顔
+      nextRun(ranking(1, 2, 3, 21, 22, 6, 7, 8, 9, 10));
       await runGenerate();
 
       const snapshot = JSON.parse(read('snapshot.json')) as {
-        ranking_mood: { track_ids: string[]; mood: { text: string } };
+        ranking_moods: { track_ids: string[]; mood: { text: string } }[];
       };
-      expect(snapshot.ranking_mood.mood.text).toBe('二回目の文');
-      expect(snapshot.ranking_mood.track_ids).toContain('track-24');
+      expect(snapshot.ranking_moods[0]?.mood.text).toBe('二回目の文');
+      expect(snapshot.ranking_moods[0]?.track_ids).toContain('track-22');
     });
 
-    it('ranking_mood の無い旧形式の snapshot.json でもそのまま動く', async () => {
+    it('--extra-counts の件数ごとに、表示している曲を根拠に別のムード文を作り、作り直しも件数ごとに決める', async () => {
+      givenLlmReplies('一回目の文');
+      givenNowPlaying(null);
+      givenTopTracks(ranking(...TOP10));
+      await generate({ outDir, count: 5, extraCounts: [3], range: 'short_term', limit: 50, theme: 'dark', skipMood: false });
+
+      const prompts = rankingMoodCalls().map(
+        (call) => (bodyOf(call)['messages'] as { content: string }[])[1]!.content
+      );
+      expect(prompts).toHaveLength(2);
+      expect(prompts.filter((prompt) => prompt.includes('5. Song 5'))).toHaveLength(1);
+      expect(prompts.filter((prompt) => !prompt.includes('4. Song 4'))).toHaveLength(1);
+      const records = (JSON.parse(read('snapshot.json')) as { ranking_moods: { count: number; track_ids: string[] }[] })
+        .ranking_moods;
+      expect(records.map((r) => [r.count, r.track_ids.length])).toEqual([
+        [5, 5],
+        [3, 3],
+      ]);
+
+      // 3位だけが新顔: 上位3曲では 1/3 に届くので作り直し、上位5曲では届かないので使い回す
+      nextRun(ranking(1, 2, 21, 4, 5, 6, 7, 8, 9, 10));
+      clearCalls();
+      await generate({ outDir, count: 5, extraCounts: [3], range: 'short_term', limit: 50, theme: 'dark', skipMood: false });
+
+      expect(rankingMoodCalls()).toHaveLength(1);
+      expect(read('ranking.svg')).toContain('一回目の文');
+      expect(read('ranking-top3.svg')).toContain('二回目の文');
+      expect((JSON.parse(read('top-tracks.json')) as { mood: { text: string } }).mood.text).toBe('一回目の文');
+
+      // 指定から外した件数の記録は残さない
+      await generate({ outDir, count: 5, range: 'short_term', limit: 50, theme: 'dark', skipMood: false });
+      expect(
+        (JSON.parse(read('snapshot.json')) as { ranking_moods: { count: number }[] }).ranking_moods.map((r) => r.count)
+      ).toEqual([5]);
+    });
+
+    it.each([
+      ['ランキングのムード文の記録が無い', undefined],
+      // v1.9 以前は上位10曲固定の単一の記録（ranking_mood）。件数ごとの記録に当てはまらないので読まずに作り直す
+      [
+        '旧形式の単一の ranking_mood だけがある',
+        { range: 'short_term', track_ids: TOP10.map((n) => `track-${n}`), mood: { text: '旧い文', generated_at: NOW_ISO } },
+      ],
+    ])('%s snapshot.json でもそのまま動く', async (_label, legacyRecord) => {
       givenNowPlaying(aSpotifyTrack());
       givenTopTracks(ranking(...TOP10));
       givenLlmReplies('一回目の文');
       await generate({ outDir, count: 5, range: 'short_term', limit: 50, theme: 'dark', skipMood: true });
       const legacy = JSON.parse(read('snapshot.json')) as Record<string, unknown>;
-      delete legacy['ranking_mood'];
+      delete legacy['ranking_moods'];
+      if (legacyRecord) legacy['ranking_mood'] = legacyRecord;
       writeFileSync(join(outDir, 'snapshot.json'), JSON.stringify(legacy));
 
       nextRun(ranking(...TOP10));
@@ -1201,17 +1285,17 @@ describe('LLM へのリクエストの形（送り先ごとの違い）', () => 
 
 describe('ランキングのムード文の作り直しの条件は、文書と定数で一致する', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-  const newcomers = RANKING_MOOD_MAX_NEWCOMERS + 1;
+  const ratio = `1/${RANKING_MOOD_REFRESH_DENOMINATOR}`;
 
   it('README の設計メモ', () => {
     const readme = read('../../README.md');
-    expect(readme).toContain(`上位${RANKING_MOOD_BASIS_SIZE}曲`);
-    expect(readme).toContain(`${newcomers}曲以上`);
+    expect(readme).toContain(`${ratio} 以上`);
+    expect(readme).toContain(`5曲なら${rankingMoodRefreshThreshold(5)}曲`);
   });
 
   it('CLAUDE.md', () => {
     // CLAUDE.md は行を折り返しているので、空白をそろえて比べる
-    expect(read('../../CLAUDE.md').replace(/\s+/g, ' ')).toContain(`≥${newcomers} of the current top ${RANKING_MOOD_BASIS_SIZE}`);
+    expect(read('../../CLAUDE.md').replace(/\s+/g, ' ')).toContain(`≥${ratio} of the shown top tracks`);
   });
 });
 

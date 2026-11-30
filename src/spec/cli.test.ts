@@ -165,6 +165,9 @@ describe('CLI（spotify-embedded）', () => {
       [['--out='], '--out'],
       [['--out', '--range', 'short_term'], '--out'],
       [['--page-count', '0'], '--page-count'],
+      [['--extra-counts', '0'], '--extra-counts'],
+      [['--extra-counts', '3,51'], '--extra-counts'],
+      [['--extra-counts', '3;5'], '--extra-counts'],
       [['--no-mood=yes'], '--no-mood'],
       [['--verbose'], '--verbose'],
       [['extra'], 'extra'],
@@ -181,7 +184,7 @@ describe('CLI（spotify-embedded）', () => {
   it('値は --name value と --name=value のどちらの形でも渡せる', () => {
     // 設定が無いので取得の前に止まる。そこまで進めば、オプションはすべて読めている
     const spaced = runCli(['generate', '--out', 'foo', '--limit', '30', '--count', '10', '--no-mood']);
-    const equals = runCli(['generate', '--out=foo', '--limit=30', '--count=10', '--page-count=20', '--refresh-ranking-mood', '--index']);
+    const equals = runCli(['generate', '--out=foo', '--limit=30', '--count=10', '--page-count=20', '--extra-counts=3,10', '--refresh-ranking-mood', '--index']);
 
     for (const run of [spaced, equals]) {
       expect(run.status).toBe(1);

@@ -30,6 +30,9 @@ generate のオプション:
                     long_term   ≒ 直近1年
   --limit <n>     Spotify から取得する件数 10 | 30 | 50（既定: 50）
   --count <n>     ランキングの表示件数 1〜50（既定: 5。--limit 以下）
+  --extra-counts <n,...>
+                  ランキング画像を別の件数でも書き出す（例: 3 で ranking-top3.svg）。
+                  1〜50 をカンマ区切りで、--count と重ならず --limit 以下
   --page-count <n>  iframe 用ページ（index.html）のランキングの表示件数 1〜50（既定: --count と同じ）
   --theme <name>  dark | light | both（既定: both）
   --no-mood       AIムード文の生成をスキップする（LLM設定が不要になる）
@@ -101,6 +104,7 @@ const GENERATE_OPTIONS = {
   range: { type: 'string' },
   limit: { type: 'string' },
   count: { type: 'string' },
+  'extra-counts': { type: 'string' },
   'page-count': { type: 'string' },
   theme: { type: 'string' },
   'no-mood': { type: 'boolean' },
@@ -152,6 +156,14 @@ function parseGenerateArgs(args: string[]): Parameters<typeof generate>[0] {
   }
 
   if (values.count !== undefined) options.count = parseCount(values.count, '--count');
+  if (values['extra-counts'] !== undefined) {
+    // 空（--extra-counts= や、Actions で変数を設定していないとき）は「無し」
+    options.extraCounts = values['extra-counts']
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part !== '')
+      .map((part) => parseCount(part, '--extra-counts'));
+  }
   if (values['page-count'] !== undefined) options.pageCount = parseCount(values['page-count'], '--page-count');
 
   if (values.theme !== undefined) {

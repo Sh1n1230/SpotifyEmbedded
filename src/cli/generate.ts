@@ -32,6 +32,7 @@ import { albumArtAtSize, fetchImageDataUri } from '../render/image.js';
 import type {
   MoodResult,
   NowPlayingResponse,
+  TopTrackEntry,
   TopTracksLimit,
   TopTracksRange,
   TopTracksResponse,
@@ -42,6 +43,11 @@ export interface GenerateOptions {
   outDir: string;
   /** ランキングの表示件数（1〜50） */
   count: number;
+  /**
+   * 別に書き出すランキングの表示件数（1〜50、count と重複しない）。件数 n ごとに ranking-top<n>.svg（-light）を書く。
+   * ranking.svg（count 件）を貼った場所はそのままに、別の場所へ件数の違う画像を貼るためのもの。省略すると無し
+   */
+  extraCounts?: number[];
   /** 集計期間（short_term | medium_term | long_term） */
   range: TopTracksRange;
   /** Spotify から取得する件数（10 / 30 / 50） */
@@ -76,13 +82,14 @@ interface Snapshot {
   /** その曲を「再生中」として最後に観測した時刻（履歴由来なら聴き終えた時刻） */
   observed_at: string;
   /**
-   * ランキングのムード文と、その生成時点の上位曲。Actions の実行ごとに
+   * ランキングのムード文と、その生成時点の上位曲。表示件数（count と extraCounts）ごとに1つ。Actions の実行ごとに
    * LLM を呼ばないよう、顔ぶれが変わるまでここから使い回す。
-   * これが導入される前のスナップショットには無い。
+   * これが導入される前のスナップショットには無い（v1.9 以前の単一の ranking_mood は根拠が上位10曲固定で、
+   * 件数ごとの記録に当てはまらないので読まない。1回作り直すだけで済む）。
    * ムード文を作らない回（--no-mood・LLM 未設定・上位曲が0件・ランキングの取得の失敗）でも、前回の記録を
    * そのまま残す（表示には使わない）。消すと、次の通常の実行で LLM を呼び直すことになる。
    */
-  ranking_mood?: RankingMoodRecord | null;
+  ranking_moods?: RankingMoodRecord[];
   /** このファイルの形の版（SNAPSHOT_SCHEMA_VERSION）。これが導入される前のスナップショットには無い（1 として読む） */
   schema_version?: number;
   /** 書いた generate の版（package.json の version）。不具合の切り分け用で、読むときの分岐には使わない */
@@ -136,7 +143,18 @@ export async function generate(options: GenerateOptions): Promise<void> {
 
   // Spotify が返すのは最大 limit 件なので、それより多くは表示できない。指定と結果が食い違うまま続けず、取得の前に知らせる
   const pageCount = options.pageCount ?? options.count;
-  for (const [flag, value] of [['--count', options.count], ['--page-count', pageCount]] as const) {
+  const extraCounts = options.extraCounts ?? [];
+  // 件数ごとにファイル名とムード文の記録が1つなので、重複は受け付けない（CLI でも弾くが、generate を直接呼ぶ spec のために）
+  if (new Set([options.count, ...extraCounts]).size !== extraCounts.length + 1) {
+    throw new Error('--extra-counts には --count と異なる件数を、重複なく指定してください。');
+  }
+  // 1つ目が ranking.svg（count 件）。top-tracks.json・index.html のムード文もこれ
+  const rankingCounts = [options.count, ...extraCounts];
+  for (const [flag, value] of [
+    ['--count', options.count],
+    ['--page-count', pageCount],
+    ...extraCounts.map((n) => ['--extra-counts', n] as const),
+  ] as const) {
     if (value > options.limit) {
       throw new Error(
         `${flag} ${value} は --limit ${options.limit} を超えています。${flag} を ${options.limit} 以下にするか、--limit を上げてください。`
@@ -188,11 +206,7 @@ export async function generate(options: GenerateOptions): Promise<void> {
   // ランキングのジャケ写は曲の一覧だけで決まるので、ここで取りに行き、下の再生履歴・ムード文の LLM の待ちと重ねる。
   // 失敗は null（プレースホルダ）になるだけで投げない（fetchImageDataUri）
   const rankingArtsPending = timed('ランキングのジャケ写', () =>
-    mapWithLimit(fetchedTopTracks?.tracks.slice(0, options.count) ?? [], IMAGE_CONCURRENCY, (track) =>
-      track.album_art_url
-        ? fetchImageDataUri(albumArtAtSize(track.album_art_url, rankingArtSize(options.count)))
-        : Promise.resolve(null)
-    )
+    fetchRankingArts(fetchedTopTracks?.tracks ?? [], rankingCounts)
   );
 
   // 再生履歴（停止中だけ）とランキングのムード文は互いに独立なので並行させる。どちらも LLM を呼びうる
@@ -210,30 +224,39 @@ export async function generate(options: GenerateOptions): Promise<void> {
         ),
     fetchedTopTracks && wantMood && fetchedTopTracks.tracks.length > 0
       ? timed('ランキングのムード文', () =>
-          resolveRankingMood(fetchedTopTracks.range, fetchedTopTracks.tracks, previous?.ranking_mood ?? null, {
-            force: options.refreshRankingMood === true,
-          })
+          Promise.all(
+            rankingCounts.map((count) =>
+              resolveRankingMood(
+                fetchedTopTracks.range,
+                fetchedTopTracks.tracks,
+                count,
+                previous?.ranking_moods?.find((record) => record.count === count) ?? null,
+                { force: options.refreshRankingMood === true }
+              )
+            )
+          )
         )
       : Promise.resolve(undefined),
   ]);
 
-  // 記録（snapshot に残すもの）と、今回表示するものを分ける。作らない回・作れない回は記録を前回のまま残し、表示しない
-  let rankingMood: RankingMoodRecord | null = previous?.ranking_mood ?? null;
-  let shownRankingMood: MoodResult | null = null;
+  // 記録（snapshot に残すもの）と、今回表示するものを分ける。作らない回・作れない回は記録を前回のまま残し、表示しない。
+  // 作った回は今回の件数の分だけ残す（指定から外した件数の記録は捨てる）
+  let rankingMoods: RankingMoodRecord[] = previous?.ranking_moods ?? [];
+  const shownRankingMoods = new Map<number, MoodResult | null>();
   if (fetchedTopTracks && rankingMoodResult !== undefined) {
-    rankingMood = rankingMoodResult;
-    shownRankingMood = rankingMood?.mood ?? null;
-    fetchedTopTracks.mood = shownRankingMood;
+    rankingMoods = rankingMoodResult.filter((record) => record !== null);
+    rankingCounts.forEach((count, i) => shownRankingMoods.set(count, rankingMoodResult[i]?.mood ?? null));
+    fetchedTopTracks.mood = shownRankingMoods.get(options.count) ?? null;
   }
 
   const resolved = resolveSnapshot(nowPlaying, recent, previous);
   const snapshot: Snapshot = {
     ...resolved.snapshot,
-    ranking_mood: rankingMood,
+    ranking_moods: rankingMoods,
     schema_version: SNAPSHOT_SCHEMA_VERSION,
     generator_version: VERSION,
   };
-  logState(snapshot, resolved.source, shownRankingMood);
+  logState(snapshot, resolved.source, shownRankingMoods);
 
   // ジャケ写は SVG に焼き込むため data URI 化する（GitHub の camo 対策）。カードの曲は snapshot が決まってから分かる
   const cardArtUrl = snapshot.track?.album_art_url;
@@ -266,19 +289,21 @@ export async function generate(options: GenerateOptions): Promise<void> {
 
     // 取れなかった回は書かない（前回のファイルがそのまま残る。空のランキングで上書きしない）
     if (fetchedTopTracks) {
-      write(
-        outputs,
-        `ranking${suffix}.svg`,
-        renderRankingCard({
-          tracks: fetchedTopTracks.tracks,
-          fetchedAt: fetchedTopTracks.fetched_at,
-          range: fetchedTopTracks.range,
-          mood: fetchedTopTracks.mood,
-          count: options.count,
-          artDataUris: rankingArts,
-          theme,
-        })
-      );
+      for (const count of rankingCounts) {
+        write(
+          outputs,
+          `${rankingFileBase(count, options.count)}${suffix}.svg`,
+          renderRankingCard({
+            tracks: fetchedTopTracks.tracks,
+            fetchedAt: fetchedTopTracks.fetched_at,
+            range: fetchedTopTracks.range,
+            mood: shownRankingMoods.get(count) ?? null,
+            count,
+            artDataUris: rankingArts.get(count) ?? [],
+            theme,
+          })
+        );
+      }
     }
   }
 
@@ -326,7 +351,17 @@ export async function generate(options: GenerateOptions): Promise<void> {
     console.log('  README には now-playing.svg（ライトテーマは -light）、Web サイトには index.html を iframe で貼れます。');
     console.log('  貼り方: https://github.com/Sh1n1230/SpotifyEmbedded#4-埋め込みコードの配置');
   }
-  writeStepSummary(snapshot, previous, shownRankingMood, fetchedTopTracks !== null);
+  writeStepSummary(snapshot, previous, shownRankingMoods, fetchedTopTracks !== null);
+}
+
+/** ランキング SVG のファイル名（拡張子とテーマの接尾辞を除く）。--count の件数は ranking、それ以外は ranking-top<n> */
+export function rankingFileBase(count: number, mainCount: number): string {
+  return count === mainCount ? 'ranking' : `ranking-top${count}`;
+}
+
+/** ムード文の行の見出し。件数が1つなら今までどおり件数を付けない */
+function rankingMoodLabel(count: number, moods: Map<number, MoodResult | null>): string {
+  return moods.size > 1 ? `ランキングのムード文（上位${count}曲）` : 'ランキングのムード文';
 }
 
 /** 以前の実行が書いた robots.txt を消す（--index に切り替えたとき）。利用者が自分で置いた別の内容のものは触らない。 */
@@ -371,12 +406,17 @@ function escapeMarkdown(value: string): string {
 function writeStepSummary(
   snapshot: Snapshot,
   previous: Snapshot | null,
-  rankingMood: MoodResult | null,
+  rankingMoods: Map<number, MoodResult | null>,
   rankingFetched: boolean
 ): void {
   const path = process.env['GITHUB_STEP_SUMMARY'];
   if (!path) return;
-  const regenerated = rankingMood !== null && rankingMood.generated_at !== previous?.ranking_mood?.mood.generated_at;
+  const moodLines = [...rankingMoods].map(([count, mood]) => {
+    const before = previous?.ranking_moods?.find((record) => record.count === count);
+    const regenerated = mood !== null && mood.generated_at !== before?.mood.generated_at;
+    return `- ${rankingMoodLabel(count, rankingMoods)}: ${mood ? (regenerated ? '作り直した' : '前回のまま') : 'なし'}`;
+  });
+  if (moodLines.length === 0) moodLines.push('- ランキングのムード文: なし');
   const lines = [
     '### Spotify snapshot',
     '',
@@ -384,7 +424,7 @@ function writeStepSummary(
     `- 曲: ${snapshot.track ? `${escapeMarkdown(snapshot.track.name)} / ${escapeMarkdown(snapshot.track.artist)}` : 'なし'}`,
     `- ムード文: ${snapshot.mood ? 'あり' : 'なし'}`,
     `- ランキング: ${rankingFetched ? '更新した' : '取得できなかったため前回のまま'}`,
-    `- ランキングのムード文: ${rankingMood ? (regenerated ? '作り直した' : '前回のまま') : 'なし'}`,
+    ...moodLines,
     '',
   ];
   try {
@@ -473,7 +513,8 @@ function readSnapshot(outDir: string): Snapshot | null {
       return null;
     }
     // 壊れていたら無視して作り直す（1回余分に LLM を呼ぶだけで済む）。
-    if (!isRankingMoodRecord(parsed.ranking_mood)) parsed.ranking_mood = null;
+    // 件数ごとに見て、壊れている記録だけを捨てる
+    parsed.ranking_moods = Array.isArray(parsed.ranking_moods) ? parsed.ranking_moods.filter(isRankingMoodRecord) : [];
     return upgradeSnapshot(parsed);
   } catch (err) {
     console.warn('[generate] %s を読めませんでした。無視します:', SNAPSHOT_FILE, err);
@@ -489,10 +530,11 @@ function upgradeSnapshot(snapshot: Snapshot): Snapshot {
   const track = snapshot.track
     ? { ...snapshot.track, explicit: (snapshot.track as Partial<TrackSummary>).explicit === true }
     : null;
-  const rankingMood = snapshot.ranking_mood
-    ? { ...snapshot.ranking_mood, mood: toMoodResult(snapshot.ranking_mood.mood) ?? snapshot.ranking_mood.mood }
-    : null;
-  return { ...snapshot, track: track ? orderTrack(track) : null, mood: toMoodResult(snapshot.mood), ranking_mood: rankingMood };
+  const rankingMoods = (snapshot.ranking_moods ?? []).map((record) => ({
+    ...record,
+    mood: toMoodResult(record.mood) ?? record.mood,
+  }));
+  return { ...snapshot, track: track ? orderTrack(track) : null, mood: toMoodResult(snapshot.mood), ranking_moods: rankingMoods };
 }
 
 /** 公開スキーマのキーの順番（explicit は duration_ms の後）に並べ直す。 */
@@ -534,6 +576,7 @@ function isRankingMoodRecord(value: unknown): value is RankingMoodRecord {
   const record = value as Partial<RankingMoodRecord>;
   return (
     typeof record.range === 'string' &&
+    typeof record.count === 'number' &&
     Array.isArray(record.track_ids) &&
     record.track_ids.every((id) => typeof id === 'string') &&
     typeof record.mood?.text === 'string' &&
@@ -544,7 +587,7 @@ function isRankingMoodRecord(value: unknown): value is RankingMoodRecord {
 // ログに出す外部由来の文字列は forLog() を通す（src/http/log.ts）。spec が generate から読むので再 export する
 export { forLog };
 
-function logState(snapshot: Snapshot, source: RecentSource | null, rankingMood: MoodResult | null): void {
+function logState(snapshot: Snapshot, source: RecentSource | null, rankingMoods: Map<number, MoodResult | null>): void {
   if (snapshot.state === 'playing' && snapshot.track) {
     console.log(`  再生中: ${forLog(snapshot.track.name)} / ${forLog(snapshot.track.artist)}`);
     if (snapshot.mood) console.log(`  ムード: ${forLog(snapshot.mood.text)}`);
@@ -556,8 +599,10 @@ function logState(snapshot: Snapshot, source: RecentSource | null, rankingMood: 
   } else {
     console.log('  再生中の曲はなく、引き継げる前回データもありません。');
   }
-  if (rankingMood) {
-    console.log(`  ランキングのムード: ${forLog(rankingMood.text)}（${rankingMood.generated_at} 生成）`);
+  for (const [count, mood] of rankingMoods) {
+    if (!mood) continue;
+    const label = rankingMoods.size > 1 ? `ランキング（上位${count}曲）のムード` : 'ランキングのムード';
+    console.log(`  ${label}: ${forLog(mood.text)}（${mood.generated_at} 生成）`);
   }
 }
 
@@ -617,6 +662,29 @@ export const RANKING_ART_HIRES_MAX_COUNT = 10;
 
 export function rankingArtSize(count: number): 300 | 64 {
   return count <= RANKING_ART_HIRES_MAX_COUNT ? 300 : 64;
+}
+
+/**
+ * 件数ごとのランキングのジャケ写（data URI。取れなければ null）。件数によって焼き込むサイズが違う（rankingArtSize）ので、
+ * サイズごとに、そのサイズを使う件数の最大まで取り、各件数はその先頭を使う。同じ画像を件数の数だけ取りに行かない。
+ * サイズは順に取る（同時に取る数を IMAGE_CONCURRENCY までに保つ）。
+ */
+async function fetchRankingArts(tracks: TopTrackEntry[], counts: number[]): Promise<Map<number, (string | null)[]>> {
+  const needed = new Map<300 | 64, number>();
+  for (const count of counts) {
+    const size = rankingArtSize(count);
+    needed.set(size, Math.max(needed.get(size) ?? 0, count));
+  }
+  const bySize = new Map<300 | 64, (string | null)[]>();
+  for (const [size, count] of needed) {
+    bySize.set(
+      size,
+      await mapWithLimit(tracks.slice(0, count), IMAGE_CONCURRENCY, (track) =>
+        track.album_art_url ? fetchImageDataUri(albumArtAtSize(track.album_art_url, size)) : Promise.resolve(null)
+      )
+    );
+  }
+  return new Map(counts.map((count) => [count, (bySize.get(rankingArtSize(count)) ?? []).slice(0, count)]));
 }
 
 /** ジャケ写の同時取得数。最大51枚を一度に取りに行かない。 */
