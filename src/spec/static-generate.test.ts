@@ -362,6 +362,7 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
     it.each([
       ['--count', { count: 30 }],
       ['--page-count', { count: 5, pageCount: 30 }],
+      ['--extra-counts', { count: 5, extraCounts: [3, 30] }],
     ])('%s が --limit を超える指定は、取得を始める前にエラーにする（出力先も作らない）', async (flag, counts) => {
       givenNowPlaying(null);
       givenTopTracks([aSpotifyTrack()]);
@@ -386,6 +387,35 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
 
       await generate({ outDir, count: 2, range: 'short_term', limit: 10, theme: 'dark', skipMood: true });
       expect(read('index.html')).not.toContain('曲3');
+    });
+
+    it('--extra-counts で、ranking.svg とは別の件数のランキング画像（ranking-top<n>.svg）も書き出す', async () => {
+      givenNowPlaying(null);
+      givenTopTracks(Array.from({ length: 5 }, (_, i) => aSpotifyTrack({ id: `t${i}`, name: `曲${i + 1}` })));
+
+      await generate({ outDir, count: 5, extraCounts: [3], range: 'short_term', limit: 10, theme: 'both', skipMood: true });
+
+      expect(read('ranking.svg')).toContain('曲5');
+      for (const name of ['ranking-top3.svg', 'ranking-top3-light.svg']) {
+        const svg = read(name);
+        expectValidXml(svg);
+        expect(svg).toContain('曲3');
+        expect(svg).not.toContain('曲4');
+        expect(svg.match(/<image /g)).toHaveLength(3);
+      }
+      // 同じジャケ写を件数の数だけ取りに行かない
+      expect(callsTo('.scdn.co')).toHaveLength(5);
+      expect(readdirSync(outDir).filter((name) => name.startsWith('ranking'))).toHaveLength(4);
+    });
+
+    it('--extra-counts に --count と同じ件数や重複は指定できない', async () => {
+      await expect(
+        generate({ outDir, count: 5, extraCounts: [5], range: 'short_term', limit: 10, theme: 'dark', skipMood: true })
+      ).rejects.toThrow('--extra-counts');
+      await expect(
+        generate({ outDir, count: 5, extraCounts: [3, 3], range: 'short_term', limit: 10, theme: 'dark', skipMood: true })
+      ).rejects.toThrow('--extra-counts');
+      expect(callsTo('api.spotify.com')).toHaveLength(0);
     });
 
     describe('ランキングの取得が失敗した回', () => {
@@ -437,12 +467,12 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
         givenTopTracksFail();
         await generate({ outDir, count: 5, range: 'short_term', limit: 50, theme: 'dark', skipMood: false });
 
-        const snapshot = JSON.parse(read('snapshot.json')) as { ranking_mood: { mood: { text: string } } };
-        expect(snapshot.ranking_mood.mood.text).toBe('一回目の文');
+        const snapshot = JSON.parse(read('snapshot.json')) as { ranking_moods: { mood: { text: string } }[] };
+        expect(snapshot.ranking_moods[0]?.mood.text).toBe('一回目の文');
       });
     });
 
-    describe('ランキングのムード文の記録（snapshot.json の ranking_mood）は、作らない回でも残す', () => {
+    describe('ランキングのムード文の記録（snapshot.json の ranking_moods）は、作らない回でも残す', () => {
       const withMood = { count: 5, range: 'short_term', limit: 50, theme: 'dark', skipMood: false } as const;
 
       async function firstRun(): Promise<void> {
@@ -455,7 +485,7 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
         givenLlmReplies('作り直された文');
       }
       const rankingMoodText = () =>
-        (JSON.parse(read('snapshot.json')) as { ranking_mood: { mood: { text: string } } | null }).ranking_mood?.mood.text;
+        (JSON.parse(read('snapshot.json')) as { ranking_moods: { mood: { text: string } }[] }).ranking_moods[0]?.mood.text;
       const shownMood = () => (JSON.parse(read('top-tracks.json')) as { mood: { text: string } | null }).mood;
 
       it('--no-mood の回は表示しないが記録は残し、次の通常の回は LLM を呼ばずに使い回す', async () => {
@@ -622,15 +652,15 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
       }
     });
 
-    it('snapshot.json の ranking_mood だけが壊れていても、生成を続けてムード文を作り直す', async () => {
+    it('snapshot.json の ranking_moods だけが壊れていても、生成を続けてムード文を作り直す', async () => {
       const options = { outDir, count: 5, range: 'short_term', limit: 50, theme: 'dark', skipMood: false } as const;
       givenLlmConfigured();
       givenLlmReplies('最初の文のようです');
       givenNowPlaying(null);
       givenTopTracks([aSpotifyTrack()]);
       await generate(options);
-      const snapshot = JSON.parse(read('snapshot.json')) as { ranking_mood: { track_ids: unknown } };
-      snapshot.ranking_mood.track_ids = 'broken';
+      const snapshot = JSON.parse(read('snapshot.json')) as { ranking_moods: { track_ids: unknown }[] };
+      snapshot.ranking_moods[0]!.track_ids = 'broken';
       writeFileSync(join(outDir, 'snapshot.json'), JSON.stringify(snapshot));
 
       clearHandlers();
@@ -641,8 +671,8 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
       givenTopTracks([aSpotifyTrack()]);
       await generate(options);
 
-      const after = JSON.parse(read('snapshot.json')) as { ranking_mood: { mood: { text: string } } };
-      expect(after.ranking_mood.mood.text).toBe('作り直した文のようです');
+      const after = JSON.parse(read('snapshot.json')) as { ranking_moods: { mood: { text: string } }[] };
+      expect(after.ranking_moods[0]?.mood.text).toBe('作り直した文のようです');
     });
 
     it('iframe 用ページは、SVG と同じくダーク（index.html）とライト（index-light.html）の両方を書き出す', async () => {
@@ -1105,6 +1135,7 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
 
       expect(env['RANGE']).toBe("${{ inputs.range || vars.RANKING_RANGE || 'short_term' }}");
       expect(env['COUNT']).toBe("${{ inputs.count || vars.RANKING_COUNT || '5' }}");
+      expect(env['EXTRA_COUNTS']).toBe("${{ inputs.extra_counts || vars.RANKING_EXTRA_COUNTS || '' }}");
     });
 
     it('定期実行のスケジュールが設定されている', () => {

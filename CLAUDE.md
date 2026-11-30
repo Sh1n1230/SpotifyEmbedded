@@ -41,9 +41,10 @@ The same core powers both. This split is the product's core idea — don't colla
   and the Japanese mood prompt (`moodGenerator.ts`). Any OpenAI-format endpoint works;
   the presets are input helpers, not an integration list. No provider SDK.
 - `src/core/rankingMood.ts` — ranking-wide mood. **Invalidated by content, not time**: the
-  record stores the top-10 track IDs it was generated from, and is regenerated only when ≥3 of
-  the current top 10 are absent from that basis (order ignored). Don't replace this with a TTL.
-  Only static mode uses it: `generate` carries the record in `snapshot.json` as `ranking_mood`.
+  record stores the IDs of the shown top tracks (`--count`) it was generated from, and is regenerated only
+  when ≥1/3 of the shown top tracks are absent from that basis (order ignored; `rankingMoodRefreshThreshold`).
+  Don't replace this with a TTL. Only static mode uses it: `generate` keeps one record per shown count
+  (`--count` plus each `--extra-counts`, which also writes `ranking-top<n>.svg`) in `snapshot.json` as `ranking_moods`.
   On LLM failure the previous record is kept, basis unchanged.
 - `src/cache/index.ts` — in-memory `TtlCache` instances for the live API: nowPlaying (30s; `NOW_PLAYING_CACHE_SECONDS`), mood
   (24h, 200 keys; keyed by prompt version + model + track ID), art (24h, 20 keys). Not node-cache: it starts a timer at construction, which
@@ -97,7 +98,7 @@ The same core powers both. This split is the product's core idea — don't colla
   `data/auth.json` is unavailable there. Import `dotenv` only in the Node entries
   (`src/index.ts`, `src/cli/index.ts`)
 - `generate` keeps going when only the ranking fetch fails (ranking files stay as they were), and keeps the
-  `ranking_mood` record in `snapshot.json` on runs that don't produce one (`--no-mood`, no LLM, zero tracks).
+  `ranking_moods` records in `snapshot.json` on runs that don't produce one (`--no-mood`, no LLM, zero tracks).
   `snapshot.json` is internal state (`schema_version`); it is not deployed to Pages.
 - Static mode carries `snapshot.json` forward so a paused Spotify doesn't produce empty cards.
   When paused, `generate` first asks `/me/player/recently-played` (`src/spotify/recentlyPlayed.ts`)

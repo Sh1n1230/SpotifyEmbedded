@@ -170,6 +170,7 @@ curl -fsS -o _data/spotify.yaml https://<username>.github.io/SpotifyEmbedded/las
 |---|---|
 | `now-playing.svg` / `now-playing-light.svg` | 再生中・最後に聴いた曲のムード文つきカード画像（ダーク / ライト） |
 | `ranking.svg` / `ranking-light.svg` | トップトラック画像（既定: 直近4週間の上位5件）。LLM設定時はランキング全体のムード文を記載 |
+| `ranking-top<n>.svg` / `ranking-top<n>-light.svg` | `--extra-counts` を指定したときだけ出力される、上位 n 件のトップトラック画像（ムード文も上位 n 件から作成） |
 | `now-playing.json` / `.yaml` | ライブAPIと同一スキーマのデータ（再生停止時は `track: null`） |
 | `last-played.json` / `.yaml` | カード画像と同じ「最後に聴いた曲」（`track` / `mood` / `played_at`、静的モード限定） |
 | `top-tracks.json` / `.yaml` | ランキングデータ（静的モード限定） |
@@ -207,6 +208,7 @@ GitHub Actions を使わず、ローカル環境で直接静的ファイルを�
 npm run generate                      # ./out に出力
 npm run generate -- --out ./public --count 10 --theme dark
 npm run generate -- --range medium_term --limit 30 --count 10
+npm run generate -- --count 5 --extra-counts 3   # ranking.svg（5件）に加えて ranking-top3.svg（3件）も出力
 npm run generate -- --no-mood         # LLM呼び出しをスキップ
 ```
 
@@ -216,13 +218,16 @@ npm run generate -- --no-mood         # LLM呼び出しをスキップ
 | `--range <name>` | `short_term` | ランキングの集計期間（`short_term`: 約4週間、`medium_term`: 約6か月、`long_term`: 約1年） |
 | `--limit <n>` | `50` | Spotify から取得する件数（`10` / `30` / `50`） |
 | `--count <n>` | `5` | ランキングの表示件数（1〜50、`--limit` 以下） |
+| `--extra-counts <n,...>` | — | 別の件数のランキング画像も出力（例: `3` で `ranking-top3.svg`）。カンマ区切りで複数可。各値は1〜50、`--count` と重複不可、`--limit` 以下 |
 | `--page-count <n>` | `--count` と同じ | iframe 用ページ（`index.html`）の表示件数（1〜50） |
 | `--theme <name>` | `both` | テーマ指定（`dark` / `light` / `both`） |
 | `--no-mood` | — | ムード文の生成をスキップ（保存済みランキングムード文は保持） |
 | `--refresh-ranking-mood` | — | 顔ぶれの変化に関わらずランキングムード文を再生成 |
 | `--index` | — | 検索エンジンのインデックスを許可（`noindex` と `robots.txt` を除外） |
 
-定期実行時の期間や件数を変更する場合は、ワークフローファイルを直接編集せず、リポジトリの **Settings → Secrets and variables → Actions → Variables** に `RANKING_RANGE`（`short_term` / `medium_term` / `long_term`）および `RANKING_COUNT`（1〜50）を設定してください。優先順位は「手動実行時の入力 > Variables > 既定値」です。
+定期実行時の期間や件数を変更する場合は、ワークフローファイルを直接編集せず、リポジトリの **Settings → Secrets and variables → Actions → Variables** に `RANKING_RANGE`（`short_term` / `medium_term` / `long_term`）、`RANKING_COUNT`（1〜50）および `RANKING_EXTRA_COUNTS`（`--extra-counts` の値。例: `3`）を設定してください。優先順位は「手動実行時の入力 > Variables > 既定値」です。
+
+`ranking.svg` を貼った場所はそのままに、別の場所（例: プロフィールの README）には件数を絞った画像を貼りたい場合は、`RANKING_EXTRA_COUNTS` に `3` を設定し、そちらでは `ranking-top3.svg` / `ranking-top3-light.svg` を参照してください。
 
 ---
 
@@ -481,9 +486,9 @@ Spotify Web API では、2024年11月以降に作成された開発者アプリ�
 
 そこで本プロジェクトでは、キャッシュの失効判定を「ランキングの構成楽曲の変動」に連動させています。
 
-- ムード文は、表示件数に関わらず常に上位10曲のデータに基づいて生成します。
-- 生成時点の上位10曲の ID を、生成根拠としてムード文とともに `snapshot.json` に記録します。
-- 最新の上位10曲のうち、前回の生成根拠に含まれていなかった新規楽曲が3曲以上に達した段階で再生成を実行します（同一楽曲内の順位変動はトリガーとしません）。
+- ムード文は、画像に表示している上位曲（`--count` の件数）のデータに基づいて生成します。表示していない曲で文の内容が決まり、画像と文が食い違うことを避けるためです。`--extra-counts` の画像には、その件数の上位曲から別のムード文を生成します。
+- 生成時点の上位曲の ID を、生成根拠としてムード文とともに `snapshot.json` に件数ごとに記録します。
+- 最新の上位曲のうち、前回の生成根拠に含まれていなかった新規楽曲が表示件数の 1/3 以上（3曲なら1曲、5曲なら2曲、10曲なら4曲）に達した段階で再生成を実行します（同一楽曲内の順位変動はトリガーとしません）。件数を変えられるため、曲数ではなく割合で判定します。
 - 比較対象は「直前の取得データ」ではなく「現行ムード文を生成した時点の構成」です。1曲ずつの緩やかな変化であっても、変化が累積すれば確実に再生成が実行されます。
 - LLM 呼び出しに失敗した場合は既存のムード文を維持し、次回の更新サイクルで再試行します。
 - 顔ぶれの変化に関わらず即座に作り直したい場合は `--refresh-ranking-mood`（GitHub Actions では Run workflow の `refresh_ranking_mood` 入力）を使用します。

@@ -29,6 +29,10 @@ on:
         description: 'ランキングの表示件数（1〜50）'
         type: number
         default: 5
+      extra_counts:
+        description: '別に出力するランキング画像の件数（カンマ区切り。例: 3 で ranking-top3.svg）'
+        type: string
+        default: ''
       refresh_ranking_mood:
         description: 'ランキングのムード文を、顔ぶれの変化に関係なく作り直す'
         type: boolean
@@ -120,14 +124,17 @@ jobs:
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
           # 優先順位は「手動実行の入力 > リポジトリの Variables > 組み込みの既定値」。
           # 定期実行の期間と件数は、このファイルを書き換えずに Settings → Secrets and variables → Actions → Variables の
-          # RANKING_RANGE（short_term | medium_term | long_term）と RANKING_COUNT（1〜50）で変えられる
+          # RANKING_RANGE（short_term | medium_term | long_term）・RANKING_COUNT（1〜50）・
+          # RANKING_EXTRA_COUNTS（--extra-counts。例: 3）で変えられる
           RANGE: ${{ inputs.range || vars.RANKING_RANGE || 'short_term' }}
           COUNT: ${{ inputs.count || vars.RANKING_COUNT || '5' }}
+          EXTRA_COUNTS: ${{ inputs.extra_counts || vars.RANKING_EXTRA_COUNTS || '' }}
           REFRESH_RANKING_MOOD: ${{ inputs.refresh_ranking_mood }}
         run: |
           # LLM の有無は generate が判定する（ここで分岐すると、設定の読み方が増えたときにずれる）。
           # snapshot.json の形を知っているのは generate だけなので、作り直しもオプションで頼む
           args=(--out out --range "$RANGE" --count "$COUNT" --theme both)
+          if [ -n "$EXTRA_COUNTS" ]; then args+=("--extra-counts=$EXTRA_COUNTS"); fi
           if [ "$REFRESH_RANKING_MOOD" = "true" ]; then args+=(--refresh-ranking-mood); fi
           node dist/cli/index.js generate "${args[@]}"
 
