@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-02
+
 ### 変更
 
 - ランキングのムード文は、上位10曲固定ではなく画像に表示している上位曲（`--count`）から作り、その 1/3 以上が入れ替わったら作り直すようにしました（5曲なら2曲）。更新後の最初の実行で一度作り直されます
@@ -24,6 +26,7 @@
 ### 内部
 
 - `CORS_ORIGIN` の解釈を `src/http/cors.ts` から `src/corsOrigins.ts` に移しました（設定が `src/http/` に依存しないようにする）
+- 依存パッケージ（hono 4.13.18・@hono/node-server 2.1.8 ほか）と Docker の Node イメージを更新しました。hono の `serveStatic` の修正は `allowPercentInPath` を有効にしたときだけに関わり、このプロジェクトは使っていないため影響はありません
 
 ## [1.9.0] - 2026-11-16
 
@@ -307,7 +310,8 @@
 
 - リリースの成果物のパッケージングを直す
 
-[Unreleased]: https://github.com/Sh1n1230/SpotifyEmbedded/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/Sh1n1230/SpotifyEmbedded/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/Sh1n1230/SpotifyEmbedded/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/Sh1n1230/SpotifyEmbedded/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/Sh1n1230/SpotifyEmbedded/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/Sh1n1230/SpotifyEmbedded/compare/v1.6.1...v1.7.0
