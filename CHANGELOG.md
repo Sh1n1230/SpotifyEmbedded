@@ -17,6 +17,10 @@
 - Actions: ランキングの取得だけが失敗した回に、`ranking*.svg`・`top-tracks.json` / `.yaml` が公開ブランチから消え、`index.html` のランキングも消えていたのを直しました（#612）
 - Actions: `Update Spotify snapshot` を入力を変えずに手動実行すると、Variables の `RANKING_RANGE`・`RANKING_COUNT` が無視されていたのを直しました（#613）
 
+### 改善
+
+- `generate`: Spotify が 502・503・504 を返したら、3秒後に1回だけ再試行するようにしました（再生状況とランキング）。一瞬の障害で定期実行が失敗しにくくなります
+
 ### 文書
 
 - Spotify の Development Mode の条件（アプリの所有者の Premium 契約、最大5人）を README に書きました（#610）
