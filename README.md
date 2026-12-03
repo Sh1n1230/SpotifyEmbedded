@@ -46,7 +46,7 @@ Spotifyで再生中の楽曲や再生履歴からLLMがムード文（聴取状�
 
 - **日本語によるムード文の自動生成**：再生中の楽曲メタデータから推論したムード文を提示し、楽曲名やアルバム名はムード文の根拠として併記します。
 - **Webサイトへの埋め込みを主眼とした設計**：GitHub README への画像埋め込みだけでなく、Shadow DOM によるスタイル隔離を施した埋め込みスクリプト、iframe、ライト/ダークテーマ切り替えを提供します。
-- **データとしての再利用性**：表示用 SVG に加え、外部プログラムから参照可能な JSON および YAML の公開スキーマ（[JSON Schema](schema/)）を配備しています。
+- **データとしての再利用性**：表示用 SVG に加え、外部プログラムから参照可能な JSON の公開スキーマ（[JSON Schema](schema/)）を配備しています。
 - **配信モード間でのスキーマ統一**：サーバー不要の静的モードとリアルタイムなライブAPIモードで出力形式を統一しており、運用の初期段階は静的モードで始め、後からライブAPIモードへ最小限の変更で切り替えられます。
 
 ---
@@ -150,7 +150,7 @@ Webサイトには iframe または埋め込みページを配置できます。
 
 ### データとしての利用
 
-外部プログラムや静的サイトジェネレーター（Hugo、Jekyll等）向けに、JSON と YAML の形式でデータを配信しています。
+外部プログラムや静的サイトジェネレーター（Hugo、Jekyll等）向けに、JSON 形式でデータを配信しています。
 
 ```js
 // JavaScriptからの取得例（ライブAPIと同一スキーマ）
@@ -159,11 +159,11 @@ const data = await res.json();
 ```
 
 ```bash
-# Hugo: data/spotify.yaml として取得し、テンプレートから参照
-curl -fsS -o data/spotify.yaml https://<username>.github.io/SpotifyEmbedded/last-played.yaml
+# Hugo: data/spotify.json として取得し、テンプレートから参照
+curl -fsS -o data/spotify.json https://<username>.github.io/SpotifyEmbedded/last-played.json
 
-# Jekyll: _data/spotify.yaml として取得
-curl -fsS -o _data/spotify.yaml https://<username>.github.io/SpotifyEmbedded/last-played.yaml
+# Jekyll: _data/spotify.json として取得
+curl -fsS -o _data/spotify.json https://<username>.github.io/SpotifyEmbedded/last-played.json
 ```
 
 ### 生成ファイル一覧
@@ -173,9 +173,9 @@ curl -fsS -o _data/spotify.yaml https://<username>.github.io/SpotifyEmbedded/las
 | `now-playing.svg` / `now-playing-light.svg` | 再生中・最後に聴いた曲のムード文つきカード画像（ダーク / ライト） |
 | `ranking.svg` / `ranking-light.svg` | トップトラック画像（既定: 直近4週間の上位5件）。LLM設定時はランキング全体のムード文を記載 |
 | `ranking-top<n>.svg` / `ranking-top<n>-light.svg` | `--extra-counts` を指定したときだけ出力される、上位 n 件のトップトラック画像（ムード文も上位 n 件から作成） |
-| `now-playing.json` / `.yaml` | ライブAPIと同一スキーマのデータ（再生停止時は `track: null`） |
-| `last-played.json` / `.yaml` | カード画像と同じ「最後に聴いた曲」（`track` / `mood` / `played_at`、静的モード限定） |
-| `top-tracks.json` / `.yaml` | ランキングデータ（静的モード限定） |
+| `now-playing.json` | ライブAPIと同一スキーマのデータ（再生停止時は `track: null`） |
+| `last-played.json` | カード画像と同じ「最後に聴いた曲」（`track` / `mood` / `played_at`、静的モード限定） |
+| `top-tracks.json` | ランキングデータ（静的モード限定） |
 | `index.html` / `index-light.html` | iframe用HTMLページ（ダーク / ライト） |
 | `robots.txt` | 検索エンジンインデックス抑止ファイル（`--index` 付与時は生成除外） |
 
@@ -356,7 +356,7 @@ npm start
 
 ### `GET /api/now-playing`
 
-再生中の楽曲情報およびムード文を返却します。JSON（既定）および YAML（`?format=yaml` または `Accept: application/yaml`）に対応しています。
+再生中の楽曲情報およびムード文をJSON で返却します。
 
 ```json
 {

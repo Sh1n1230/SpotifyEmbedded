@@ -189,7 +189,7 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
   }
 
   describe('生成される成果物', () => {
-    it('SVG / JSON / YAML / HTML を出力先に書き出す', async () => {
+    it('SVG / JSON / HTML を出力先に書き出す', async () => {
       givenNowPlaying(aSpotifyTrack());
       givenTopTracks([aSpotifyTrack()]);
 
@@ -202,16 +202,14 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
         'ranking-light.svg',
         'now-playing.json',
         'top-tracks.json',
-        'now-playing.yaml',
-        'top-tracks.yaml',
         'last-played.json',
-        'last-played.yaml',
         'index.html',
         'index-light.html',
         'snapshot.json',
       ]) {
         expect(read(name).length).toBeGreaterThan(0);
       }
+      expect(readdirSync(outDir).filter((name) => name.endsWith('.yaml'))).toEqual([]);
     });
 
     it('ランキングのジャケ写は、ランキングのムード文の生成（LLM）を待たずに取りに行く', async () => {
@@ -482,7 +480,7 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
         givenNowPlaying(aSpotifyTrack());
         givenTopTracks([aSpotifyTrack({ name: '前回の1位' })]);
         await runGenerate();
-        const before = { svg: read('ranking.svg'), json: read('top-tracks.json'), yaml: read('top-tracks.yaml') };
+        const before = { svg: read('ranking.svg'), json: read('top-tracks.json') };
 
         vi.setSystemTime(new Date(NOW.getTime() + 60 * 60 * 1000));
         givenNowPlaying(aSpotifyTrack({ id: 'track-2', name: '新しい曲' }));
@@ -491,7 +489,6 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
 
         expect(read('ranking.svg')).toBe(before.svg);
         expect(read('top-tracks.json')).toBe(before.json);
-        expect(read('top-tracks.yaml')).toBe(before.yaml);
         for (const name of ['now-playing.svg', 'now-playing.json', 'last-played.json', 'snapshot.json']) {
           expect(read(name), name).toContain('新しい曲');
         }
@@ -696,17 +693,6 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
       expect(read('index.html')).toContain('NOW PLAYING · 9/21 21:00');
     });
 
-    it.each(['yes', 'null', '123', '- dash', 'a: b'])('曲名が %j でも、YAML を読み戻した値は JSON と一致する', async (name) => {
-      givenNowPlaying(aSpotifyTrack({ name }));
-      givenTopTracks([aSpotifyTrack({ name })]);
-
-      await runGenerate();
-
-      for (const base of ['now-playing', 'top-tracks', 'last-played']) {
-        expect(yaml.load(read(`${base}.yaml`))).toEqual(JSON.parse(read(`${base}.json`)));
-      }
-    });
-
     it('snapshot.json の ranking_moods だけが壊れていても、生成を続けてムード文を作り直す', async () => {
       const options = { outDir, count: 5, range: 'short_term', limit: 50, theme: 'dark', skipMood: false } as const;
       givenLlmConfigured();
@@ -763,11 +749,9 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
     });
   });
 
-  describe('last-played.json / .yaml（カードと同じ「最後に聴いた曲」）', () => {
+  describe('last-played.json（カードと同じ「最後に聴いた曲」）', () => {
     function lastPlayed(): Record<string, unknown> {
       const json = JSON.parse(read('last-played.json')) as Record<string, unknown>;
-      // YAML は JSON と同じ中身
-      expect(yaml.load(read('last-played.yaml'))).toEqual(json);
       return json;
     }
 
@@ -1350,25 +1334,6 @@ describe('静的モードとライブAPIは同一のJSONスキーマを出す', 
       liveTopTracks
     );
   });
-
-  it('YAML も同じ内容を表す', async () => {
-    givenNowPlaying(aSpotifyTrack());
-    givenTopTracks([aSpotifyTrack()]);
-
-    await generate({
-      outDir,
-      count: 5,
-      range: 'short_term',
-      limit: 50,
-      theme: 'dark',
-      skipMood: true,
-    });
-
-    const asJson = JSON.parse(readFileSync(join(outDir, 'top-tracks.json'), 'utf8')) as unknown;
-    const asYaml = yaml.load(readFileSync(join(outDir, 'top-tracks.yaml'), 'utf8'));
-
-    expect(asYaml).toEqual(asJson);
-  });
 });
 
 describe('公開スキーマの JSON Schema（schema/*.schema.json）', () => {
@@ -1398,7 +1363,7 @@ describe('公開スキーマの JSON Schema（schema/*.schema.json）', () => {
     ['再生中・ムード文あり', true, true],
     ['再生中・ムード文なし', true, false],
     ['停止中（曲なし）', false, false],
-  ])('静的モードの出力（%s）は、JSON も YAML もスキーマに合う', async (_label, playing, withMood) => {
+  ])('静的モードの出力（%s）は、スキーマに合う', async (_label, playing, withMood) => {
     if (withMood) {
       givenLlmConfigured();
       givenLlmReplies('今チルな気分になっています');
@@ -1410,7 +1375,6 @@ describe('公開スキーマの JSON Schema（schema/*.schema.json）', () => {
 
     for (const name of ['now-playing', 'top-tracks', 'last-played'] as const) {
       expectValid(name, JSON.parse(readFileSync(join(outDir, `${name}.json`), 'utf8')));
-      expectValid(name, yaml.load(readFileSync(join(outDir, `${name}.yaml`), 'utf8')));
     }
   });
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/Sh1n1230/SpotifyEmbedded/main/schema/last-played.schema.json",
   "title": "last-played",
-  "description": "静的モードの last-played.json / .yaml。カードと同じ「最後に聴いた曲」（ライブAPIには無い）",
+  "description": "静的モードの last-played.json。カードと同じ「最後に聴いた曲」（ライブAPIには無い）",
   "type": "object",
   "additionalProperties": false,
   "required": [

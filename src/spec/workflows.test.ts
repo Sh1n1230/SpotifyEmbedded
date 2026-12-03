@@ -176,7 +176,7 @@ describe('ワークフローの細かな約束', () => {
       step.run?.includes('FETCH_HEAD')
     );
 
-    for (const name of ['snapshot.json', 'top-tracks.json', 'top-tracks.yaml', 'ranking.svg', 'ranking-light.svg']) {
+    for (const name of ['snapshot.json', 'top-tracks.json', 'ranking.svg', 'ranking-light.svg']) {
       expect(restore?.run).toContain(name);
     }
     for (const name of ['ranking-top$n.svg', 'ranking-top$n-light.svg']) expect(restore?.run).toContain(name);

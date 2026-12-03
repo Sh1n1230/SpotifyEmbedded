@@ -10,7 +10,6 @@
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { toYaml } from '../core/yaml.js';
 
 import {
   collectNowPlaying,
@@ -123,7 +122,7 @@ const ROBOTS_FILE = 'robots.txt';
 const ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
 
 /**
- * last-played.json / .yaml の中身。静的モード専用で、ライブAPIには無い。
+ * last-played.json の中身。静的モード専用で、ライブAPIには無い。
  *
  * now-playing.json は Actions の実行時点の生の応答なので、停止中はほぼ track: null になる。
  * こちらは SVG・index.html と同じ曲（snapshot）を返す。
@@ -325,16 +324,13 @@ export async function generate(options: GenerateOptions): Promise<void> {
 
   // データ（ライブAPIと同一スキーマ）
   write(outputs, 'now-playing.json', JSON.stringify(nowPlaying, null, 2) + '\n');
-  write(outputs, 'now-playing.yaml', toYaml(nowPlaying));
   if (fetchedTopTracks) {
     write(outputs, 'top-tracks.json', JSON.stringify(fetchedTopTracks, null, 2) + '\n');
-    write(outputs, 'top-tracks.yaml', toYaml(fetchedTopTracks));
   }
 
   // カードと同じ「最後に聴いた曲」（now-playing.json のスキーマは変えない）
   const lastPlayed = snapshotToLastPlayed(snapshot);
   write(outputs, 'last-played.json', JSON.stringify(lastPlayed, null, 2) + '\n');
-  write(outputs, 'last-played.yaml', toYaml(lastPlayed));
 
   // ページのムード文は、ページに出す件数のもの。ランキングを取れなかった回は、その件数の前回の記録を使う
   const pageMood =

@@ -1,7 +1,5 @@
 import type { Context } from 'hono';
-import { accepts } from 'hono/accepts';
 import { HTTPException } from 'hono/http-exception';
-import { toYaml } from '../core/yaml.js';
 import { MissingConfigError } from '../authStore.js';
 import {
   SpotifyApiError,
@@ -14,29 +12,11 @@ import {
 /** /api/now-playing の成功応答の Cache-Control */
 export const LIVE_JSON_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
 
-function wantsYaml(c: Context): boolean {
-  if (c.req.query('format') === 'yaml') return true;
-  // 品質値を見る（`application/yaml;q=0` は「受け付けない」）。ヘッダー無しや */* は JSON
-  const type = accepts(c, {
-    header: 'Accept',
-    supports: ['application/json', 'application/yaml', 'text/yaml'],
-    default: 'application/json',
-  });
-  return type !== 'application/json';
-}
-
-/** JSON / YAML のコンテンツネゴシエーション。スキーマはどちらも同じ。 */
-export function sendFormatted(c: Context, data: unknown): Response {
-  // 同じ URL で Accept により形式が変わるので、共有キャッシュに混ぜさせない
-  c.header('Vary', 'Accept');
+/** /api/now-playing の成功応答。 */
+export function sendLiveJson(c: Context, data: object): Response {
   // 途中の CDN・ブラウザに鮮度を推測させない。保存はしてよいが、使う前に必ず問い合わせる
   // （サーバー側の nowPlayingCache が間引くので、毎回 Spotify を呼ぶわけではない）
   c.header('Cache-Control', LIVE_JSON_CACHE_CONTROL);
-  if (wantsYaml(c)) {
-    return c.body(toYaml(data), 200, {
-      'Content-Type': 'application/yaml; charset=utf-8',
-    });
-  }
   return c.json(data);
 }
 

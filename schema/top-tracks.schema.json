@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/Sh1n1230/SpotifyEmbedded/main/schema/top-tracks.schema.json",
   "title": "top-tracks",
-  "description": "静的モードの top-tracks.json / .yaml（ライブAPIには無い）",
+  "description": "静的モードの top-tracks.json（ライブAPIには無い）",
   "type": "object",
   "additionalProperties": false,
   "required": [

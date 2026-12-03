@@ -4,8 +4,7 @@
 
 ## `GET /api/now-playing`
 
-- JSON（既定）と YAML（`?format=yaml` または `Accept: application/yaml`）を返します。エラー応答は常に JSON です
-- YAML は `application/yaml`（RFC 9512）で返すので、多くのブラウザでは表示されずにダウンロードになります。中身は `curl 'https://your-api.example.com/api/now-playing?format=yaml'` で確かめられます
+- JSON を返します
 - 成功の応答は `Cache-Control: public, max-age=0, must-revalidate`、エラーの応答は `Cache-Control: no-store` です
 - 時刻（`fetched_at`・`mood.generated_at`）はすべて UTC の ISO 8601（`Z` 付き）です
 
@@ -76,7 +75,7 @@ Node 版は残りの回数をヘッダーで返します（Workers 版は付け�
 
 ## ランキング（`top-tracks.json`、静的モードのみ）
 
-ライブAPIにランキングのエンドポイントはありません。静的モードが `top-tracks.json` / `.yaml` として出力します。
+ライブAPIにランキングのエンドポイントはありません。静的モードが `top-tracks.json` として出力します。
 
 - 各曲には `rank` と `genres` が付きます。`genres` は、2024年11月以降に作成された Spotify アプリでは取得できないため空配列になります
 - `mood` はランキング全体のムード文です（LLM が未設定なら `null`）。表示件数（`--count`）の上位曲の 1/3 以上が入れ替わったときだけ作り直すので、使い回した回は `mood.generated_at` が `fetched_at` より前の時刻になります（[設計メモ](../README.md#ランキングのムード文を毎回作らない理由)）

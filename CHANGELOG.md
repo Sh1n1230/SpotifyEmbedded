@@ -10,6 +10,7 @@
 
 ### アップグレード時に確かめること
 
+- YAML での出力を削除しました。静的モードの `now-playing.yaml`・`top-tracks.yaml`・`last-played.yaml` と、ライブAPIの `?format=yaml`（`Accept: application/yaml`）が無くなります。同じ内容の JSON を使ってください（Hugo・Jekyll のデータファイルは JSON も読めます）。`?format=yaml` には JSON を返します（#608）
 - `Dockerfile` を削除しました。ライブAPIは Cloudflare Workers（推奨）か Node.js（`npm run build` の後に `npm start`）で動かしてください。コンテナで動かす場合は、ご自身の Dockerfile を用意してください（#608）
 
 ### 変更
