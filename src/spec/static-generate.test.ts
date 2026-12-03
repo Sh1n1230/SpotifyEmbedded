@@ -9,6 +9,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import { moodCache } from '../cache/index.js';
 import { collectNowPlaying, collectTopTracks } from '../core/collect.js';
 import { generate, forLog, SNAPSHOT_SCHEMA_VERSION } from '../cli/generate.js';
+import { SPOTIFY_RETRY_DELAY_MS } from '../cli/retry.js';
 import { renderRankingCard } from '../render/ranking.js';
 import { renderEmbedPage } from '../render/page.js';
 import type { TopTrackEntry } from '../types/index.js';
@@ -416,6 +417,60 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
         generate({ outDir, count: 5, extraCounts: [3, 3], range: 'short_term', limit: 10, theme: 'dark', skipMood: true })
       ).rejects.toThrow('--extra-counts');
       expect(callsTo('api.spotify.com')).toHaveLength(0);
+    });
+
+    describe('Spotify の一時的な障害（502・503・504）は、少し待って1回だけ再試行する', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      });
+
+      /** 再試行の待ち（3秒）を進めながら実行する。失敗はそのまま返す */
+      async function runWithTimers(): Promise<unknown> {
+        const result = runGenerate().then(
+          () => null,
+          (err: unknown) => err
+        );
+        await vi.advanceTimersByTimeAsync(SPOTIFY_RETRY_DELAY_MS);
+        return result;
+      }
+
+      /** path への最初の times 回だけ status を返す */
+      function givenFails(path: string, status: number, times: number): void {
+        let left = times;
+        respondWith((url) => (url.includes(path) && left-- > 0 ? new Response('Unavailable', { status }) : null));
+      }
+
+      it.each([
+        ['/me/player/currently-playing', 502],
+        ['/me/player/currently-playing', 503],
+        ['/me/player/currently-playing', 504],
+        ['/me/top/tracks', 503],
+      ])('%s が一度 %i を返しても生成できる', async (path, status) => {
+        givenNowPlaying(aSpotifyTrack());
+        givenTopTracks([aSpotifyTrack()]);
+        givenFails(path, status, 1);
+
+        expect(await runWithTimers()).toBeNull();
+        expect(callsTo(path)).toHaveLength(2);
+        expect(read('now-playing.json')).toContain('Midnight Drive');
+        expect(read('top-tracks.json')).toContain('Midnight Drive');
+      });
+
+      it('2回続けて失敗したら、それ以上は試さずに失敗する', async () => {
+        givenTopTracks([aSpotifyTrack()]);
+        givenFails('/me/player/currently-playing', 503, 99);
+
+        expect(await runWithTimers()).toBeInstanceOf(Error);
+        expect(callsTo('/me/player/currently-playing')).toHaveLength(2);
+      });
+
+      it.each([500, 403, 429])('%i は再試行しない', async (status) => {
+        givenTopTracks([aSpotifyTrack()]);
+        givenFails('/me/player/currently-playing', status, 99);
+
+        expect(await runWithTimers()).toBeInstanceOf(Error);
+        expect(callsTo('/me/player/currently-playing')).toHaveLength(1);
+      });
     });
 
     describe('ランキングの取得が失敗した回', () => {
@@ -995,6 +1050,66 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
       expect(callsTo('/chat/completions')).toHaveLength(0);
     });
 
+    describe('モデルかプロンプトの版が変わったら、同じ曲でもムード文を作り直す', () => {
+      interface Saved {
+        mood: { text: string; model: string | null };
+        mood_prompt_version?: number;
+      }
+      const saved = () => JSON.parse(read('snapshot.json')) as Saved;
+      const editSnapshot = (edit: (snapshot: Saved) => void): void => {
+        const snapshot = saved();
+        edit(snapshot);
+        writeFileSync(join(outDir, 'snapshot.json'), JSON.stringify(snapshot));
+      };
+      const run = () => generate({ outDir, count: 5, range: 'short_term', limit: 50, theme: 'dark', skipMood: false });
+      const PLAYED_AT = new Date(NOW.getTime() - 10 * 60 * 1000).toISOString();
+      const given = (playing: boolean): void => {
+        givenNowPlaying(playing ? aSpotifyTrack() : null);
+        if (!playing) givenRecentlyPlayed(aSpotifyTrack(), PLAYED_AT);
+        givenTopTracks([aSpotifyTrack()]);
+      };
+
+      async function secondRun(playing: boolean, change: () => void, llmFails = false): Promise<void> {
+        givenLlmConfigured();
+        givenLlmReplies('前回の文');
+        given(playing);
+        await run();
+
+        clearHandlers();
+        installDefaultHandlers();
+        moodCache.flushAll();
+        if (llmFails) respondWith((url) => (url.includes('/chat/completions') ? new Response('busy', { status: 503 }) : null));
+        else givenLlmReplies('作り直された文');
+        given(playing);
+        change();
+        await run();
+      }
+
+      const CHANGES: [string, () => void][] = [
+        ['モデル', () => vi.stubEnv('LLM_MODEL', 'another-model')],
+        ['モデルの記録（null）', () => editSnapshot((s) => (s.mood.model = null))],
+        ['プロンプトの版', () => editSnapshot((s) => (s.mood_prompt_version = 0))],
+        ['プロンプトの版の記録（無し）', () => editSnapshot((s) => delete s.mood_prompt_version)],
+      ];
+
+      it.each(CHANGES)('再生中: %s', async (_label, change) => {
+        await secondRun(true, change);
+        expect(saved().mood.text).toBe('作り直された文');
+      });
+
+      it.each(CHANGES)('停止中（履歴が新しくなくても）: %s', async (_label, change) => {
+        await secondRun(false, change);
+        expect(saved().mood.text).toBe('作り直された文');
+      });
+
+      it.each([true, false])('作り直しに失敗したら前の文を残し、次の回でまた試す（再生中: %s）', async (playing) => {
+        await secondRun(playing, () => editSnapshot((s) => (s.mood_prompt_version = 0)), true);
+        expect(saved().mood.text).toBe('前回の文');
+        // 今の版として記録すると、二度と作り直されない
+        expect(saved().mood_prompt_version).toBe(0);
+      });
+    });
+
     it('再生中の曲が前回と違えば、今までどおり生成する', async () => {
       givenLlmConfigured();
       givenLlmReplies('前回の文');
@@ -1115,7 +1230,7 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
       on: { schedule?: { cron: string }[] };
       concurrency: { 'cancel-in-progress': boolean };
       permissions: Record<string, string>;
-      jobs: Record<string, { steps: Step[]; permissions?: Record<string, string>; 'timeout-minutes'?: number }>;
+      jobs: Record<string, { steps: Step[]; env?: Record<string, string>; permissions?: Record<string, string>; 'timeout-minutes'?: number }>;
     }
 
     const workflow = yaml.load(
@@ -1133,9 +1248,10 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
     it('定期実行の期間と件数は、リポジトリの Variables で変えられる（手動実行の入力 > Variables > 既定値）', () => {
       const env = must(steps.find((step) => step.name === 'Generate'), 'Generate ステップ').env ?? {};
 
-      expect(env['RANGE']).toBe("${{ inputs.range || vars.RANKING_RANGE || 'short_term' }}");
+      expect(env['RANGE']).toBe("${{ (inputs.range != 'default' && inputs.range) || vars.RANKING_RANGE || 'short_term' }}");
       expect(env['COUNT']).toBe("${{ inputs.count || vars.RANKING_COUNT || '5' }}");
-      expect(env['EXTRA_COUNTS']).toBe("${{ inputs.extra_counts || vars.RANKING_EXTRA_COUNTS || '' }}");
+      // 復元のステップも使うので、ジョブの env にある
+      expect(must(workflow.jobs['update'], 'ジョブ update').env?.['EXTRA_COUNTS']).toBe("${{ inputs.extra_counts || vars.RANKING_EXTRA_COUNTS || '' }}");
     });
 
     it('定期実行のスケジュールが設定されている', () => {
@@ -1153,7 +1269,7 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
     });
 
     it('生成ステップに Spotify の資格情報が渡っている', () => {
-      const env = steps.find((step) => (step.run ?? '').includes('generate'))?.env ?? {};
+      const env = must(steps.find((step) => step.name === 'Generate'), 'Generate ステップ').env ?? {};
       for (const name of [
         'SPOTIFY_CLIENT_ID',
         'SPOTIFY_CLIENT_SECRET',

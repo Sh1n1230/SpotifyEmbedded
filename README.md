@@ -65,6 +65,8 @@ cd SpotifyEmbedded
 npm ci --ignore-scripts
 ```
 
+アプリを所有する Spotify アカウントには、有効な **Premium** 契約が必要です。契約が切れるとアプリは停止し、再契約すると再開します。また、1つのアプリを利用できるのは最大5人です（Development Mode の条件。[Quota modes](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)、[移行ガイド](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide)。2026-12-03 確認）。
+
 続いて [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) でアプリケーションを作成します（API の選択画面では **Web API** を選択します）。作成後、**Settings → Redirect URIs** に次の URI を登録します。
 
 ```
@@ -225,7 +227,7 @@ npm run generate -- --no-mood         # LLM呼び出しをスキップ
 | `--refresh-ranking-mood` | — | 顔ぶれの変化に関わらずランキングムード文を再生成 |
 | `--index` | — | 検索エンジンのインデックスを許可（`noindex` と `robots.txt` を除外） |
 
-定期実行時の期間や件数を変更する場合は、ワークフローファイルを直接編集せず、リポジトリの **Settings → Secrets and variables → Actions → Variables** に `RANKING_RANGE`（`short_term` / `medium_term` / `long_term`）、`RANKING_COUNT`（1〜50）および `RANKING_EXTRA_COUNTS`（`--extra-counts` の値。例: `3`）を設定してください。優先順位は「手動実行時の入力 > Variables > 既定値」です。
+定期実行時の期間や件数を変更する場合は、ワークフローファイルを直接編集せず、リポジトリの **Settings → Secrets and variables → Actions → Variables** に `RANKING_RANGE`（`short_term` / `medium_term` / `long_term`）、`RANKING_COUNT`（1〜50）および `RANKING_EXTRA_COUNTS`（`--extra-counts` の値。例: `3`）を設定してください。優先順位は「手動実行時の入力 > Variables > 既定値」です。手動実行で `range` を `default`、`count` と `extra_counts` を空のままにすると、Variables の値が使われます。
 
 `ranking.svg` を貼った場所はそのままに、別の場所（例: プロフィールの README）には件数を絞った画像を貼りたい場合は、`RANKING_EXTRA_COUNTS` に `3` を設定し、そちらでは `ranking-top3.svg` / `ranking-top3-light.svg` を参照してください。
 
@@ -452,7 +454,7 @@ GitHub Actions の `Update Spotify snapshot` が失敗する、またはライ�
 
 ### 認可完了後に 403 Forbidden となる
 
-新しく作成した Spotify アプリケーションは Development Mode（開発モード）で動作します。このモードでは、Spotify Developer Dashboard の **User Management** に登録された Spotify アカウントのみが API を利用できます（[Quota modes](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)）。アプリを作成したアカウントと音楽を再生するアカウントが異なる場合は、再生側のアカウントを User Management に追加してください。
+新しく作成した Spotify アプリケーションは Development Mode（開発モード）で動作します。このモードでは、Spotify Developer Dashboard の **User Management** に登録された Spotify アカウントのみが API を利用できます（[Quota modes](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)）。アプリを作成したアカウントと音楽を再生するアカウントが異なる場合は、再生側のアカウントを User Management に追加してください（登録できるのは最大5人です）。登録済みでも利用できない場合は、アプリの所有者の Premium 契約が有効かも確認してください（契約が無いとアプリは動作しません。このときに返るステータスコードは公式文書に記載がありません）。
 
 ### ムード文が生成されない
 
@@ -491,6 +493,7 @@ Spotify Web API では、2024年11月以降に作成された開発者アプリ�
 - 最新の上位曲のうち、前回の生成根拠に含まれていなかった新規楽曲が表示件数の 1/3 以上（3曲なら1曲、5曲なら2曲、10曲なら4曲）に達した段階で再生成を実行します（同一楽曲内の順位変動はトリガーとしません）。件数を変えられるため、曲数ではなく割合で判定します。
 - 比較対象は「直前の取得データ」ではなく「現行ムード文を生成した時点の構成」です。1曲ずつの緩やかな変化であっても、変化が累積すれば確実に再生成が実行されます。
 - LLM 呼び出しに失敗した場合は既存のムード文を維持し、次回の更新サイクルで再試行します。
+- LLM のモデル、または本プロジェクトのプロンプトの版が変わった場合は、顔ぶれが同じでも再生成します（楽曲ごとのムード文も同様です）。
 - 顔ぶれの変化に関わらず即座に作り直したい場合は `--refresh-ranking-mood`（GitHub Actions では Run workflow の `refresh_ranking_mood` 入力）を使用します。
 
 ---

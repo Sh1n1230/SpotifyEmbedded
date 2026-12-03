@@ -11,7 +11,7 @@ import { fetchTopTracks } from '../spotify/topTracks.js';
 import { fetchRecentlyPlayed } from '../spotify/recentlyPlayed.js';
 import { generateMood, MOOD_PROMPT_VERSION } from '../llm/moodGenerator.js';
 import { currentLlmModel, hasLlmConfigured, resolveLlm } from '../llm/settings.js';
-import { toMoodResult } from './mood.js';
+import { isMoodCurrent, toMoodResult } from './mood.js';
 import { sharesInFlightWork } from '../runtime.js';
 import {
   nowPlayingCache,
@@ -47,10 +47,11 @@ export interface CollectOptions {
    */
   defer?: (work: Promise<unknown>) => void;
   /**
-   * すでに分かっているムード文（静的モードの前回のスナップショット）。再生中の曲が同じなら LLM を呼ばずに使う。
+   * すでに分かっているムード文（静的モードの前回のスナップショット）。再生中の曲が同じで、
+   * モデルとプロンプトの版も今と同じなら LLM を呼ばずに使う（違えば作り直し、失敗したらこの文を残す）。
    * CLI は実行ごとに新しいプロセスでメモリのキャッシュが空なので、これが無いと同じ曲でも毎回作り直す。
    */
-  knownMood?: { trackId: string; mood: MoodResult } | null;
+  knownMood?: { trackId: string; mood: MoodResult; promptVersion?: number | undefined } | null;
   /**
    * 再生中の曲が分かった時点（ムード文の生成より前）で呼ぶ。曲だけで始められる処理（/badge.svg のジャケ写の取得）を
    * ムード文の生成と並行させるため。キャッシュや進行中の取得を使い回したときは呼ばない。ここで投げた例外は無視する。
@@ -241,10 +242,11 @@ async function fetchAndBuildNowPlaying(options: CollectOptions): Promise<NowPlay
 
   let mood: MoodResult | null = null;
   if (wantMood && data.isPlaying && data.track && data.trackId) {
+    const known = options.knownMood?.trackId === data.trackId ? options.knownMood : null;
     mood =
-      options.knownMood?.trackId === data.trackId
-        ? options.knownMood.mood
-        : await moodFor(data.trackId, data.track, data.genres, options);
+      known && isMoodCurrent(known.mood, known.promptVersion, MOOD_PROMPT_VERSION)
+        ? known.mood
+        : ((await moodFor(data.trackId, data.track, data.genres, options)) ?? known?.mood ?? null);
   }
 
   const response: NowPlayingResponse = {
@@ -272,6 +274,8 @@ export interface RecentlyPlayed {
 export interface KnownRecent {
   trackId: string;
   mood: MoodResult | null;
+  /** mood の生成時点の MOOD_PROMPT_VERSION。分からなければ undefined */
+  promptVersion?: number | undefined;
   observedAt: string;
 }
 
@@ -280,7 +284,7 @@ export interface KnownRecent {
  *
  * 前回の観測（previous）を更新すべきときだけ返し、それ以外は null を返す:
  * - 前回より後に聴き終えた曲がある
- * - 前回と同じ曲だが、前回は LLM が失敗してムード文が無い（作り直す）
+ * - 前回と同じ曲だが、前回は LLM が失敗してムード文が無いか、モデル・プロンプトの版が今と違う（作り直す）
  * 取得できない（スコープ不足の古い refresh_token など）ときも null で、例外にしない。
  * 判定を先にするのは、採用しない曲のために LLM を呼ばないため。
  */
@@ -304,15 +308,20 @@ export async function collectRecentlyPlayed(
   const previous = options.previous ?? null;
   const sameTrack = previous !== null && previous.trackId === data.track.id;
   const newer = previous === null || isLater(data.playedAt, previous.observedAt);
-  const moodMissing = sameTrack && !previous.mood && wantMood;
-  if (!newer && !moodMissing) return null;
+  const reusable =
+    sameTrack &&
+    previous.mood !== null &&
+    (!wantMood || isMoodCurrent(previous.mood, previous.promptVersion, MOOD_PROMPT_VERSION));
+  const regenerate = sameTrack && wantMood && !reusable;
+  if (!newer && !regenerate) return null;
 
   let mood: MoodResult | null = null;
-  if (sameTrack && previous.mood) {
+  if (reusable) {
     mood = previous.mood;
   } else if (wantMood) {
     // 履歴からはジャンルを引かない（新しいアプリでは取れず、往復が増えるだけ）
-    mood = await moodFor(data.track.id, data.track, []);
+    // 作り直せなければ、同じ曲の前の文を残す
+    mood = (await moodFor(data.track.id, data.track, [])) ?? (sameTrack ? previous.mood : null);
   }
 
   // 同じ曲を作り直しただけなら、時刻は前回のまま（新しい方を採る）
