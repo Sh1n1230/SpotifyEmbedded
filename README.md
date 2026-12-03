@@ -1,4 +1,4 @@
-# SpotifyEmbedded
+# :headphones: SpotifyEmbedded
 
 Spotify で聴いている曲に、AI が一言を添えるカードを作り、GitHub の README や Web サイトに埋め込むツールです。自分のアカウントで動かします。
 
@@ -23,13 +23,13 @@ Spotify で聴いている曲に、AI が一言を添えるカードを作り、
 [![Security Check](https://github.com/Sh1n1230/SpotifyEmbedded/actions/workflows/security.yml/badge.svg)](https://github.com/Sh1n1230/SpotifyEmbedded/actions/workflows/security.yml)
 [![Update Spotify snapshot](https://github.com/Sh1n1230/SpotifyEmbedded/actions/workflows/update-spotify.yml/badge.svg)](https://github.com/Sh1n1230/SpotifyEmbedded/actions/workflows/update-spotify.yml)
 
-## 特長
+## :sparkles: 特長
 
-- **AI の一言**: 再生中の曲とランキングに、LLM が日本語のムード文を付けます。LLM を設定しなければ、曲の情報だけを表示します。
-- **2つの配信方式**: サーバー不要の静的モードと、秒単位で更新するライブAPIモードがあります。
-- **データとしての再利用**: 画像のほかに JSON も公開するので、自分のサイトの部品として使えます（[JSON Schema](schema/)）。
+- **:speech_balloon: AI の一言**: 再生中の曲とランキングに、LLM が日本語のムード文を付けます。LLM を設定しなければ、曲の情報だけを表示します。
+- **:twisted_rightwards_arrows: 2つの配信方式**: サーバー不要の静的モードと、秒単位で更新するライブAPIモードがあります。
+- **:package: データとしての再利用**: 画像のほかに JSON も公開するので、自分のサイトの部品として使えます（[JSON Schema](schema/)）。
 
-| | 静的モード | ライブAPIモード |
+| | :file_folder: 静的モード | :zap: ライブAPIモード |
 |---|---|---|
 | 仕組み | GitHub Actions でファイルを生成 | 常時稼働のサーバーが応答 |
 | 更新 | 数十分〜数時間ごと | 秒単位 |
@@ -39,11 +39,13 @@ Spotify で聴いている曲に、AI が一言を添えるカードを作り、
 
 LLM の利用料は別ですが、Google Gemini などの無料枠でも運用できます。
 
-## クイックスタート
+<a id="クイックスタート"></a>
+
+## :rocket: クイックスタート
 
 静的モードの始め方を説明します。ライブAPIモードは [docs/live-api.md](docs/live-api.md) を参照してください。
 
-### 1. 準備
+### 1. :wrench: 準備
 
 次のものが必要です。
 
@@ -66,7 +68,7 @@ npm ci --ignore-scripts
 http://127.0.0.1:3000/auth/callback
 ```
 
-### 2. セットアップ
+### 2. :key: セットアップ
 
 ```bash
 npm run setup
@@ -77,7 +79,7 @@ npm run setup
 > [!WARNING]
 > Spotify の `refresh_token` は、使い続けていても承認から6か月で失効します（[Refreshing tokens](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens)）。`npm run setup` の完了時に表示される日までに、もう一度実行してください。
 
-### 3. GitHub Actions の有効化
+### 3. :gear: GitHub Actions の有効化
 
 フォークでは GitHub Actions が無効になっているので、次の順に有効にします。
 
@@ -87,9 +89,11 @@ npm run setup
 
 実行が終わると、ファイルが `https://<username>.github.io/SpotifyEmbedded/` に公開されます。以後は自動で更新されます。聴いた曲が公開されるので、[公開される情報](docs/privacy.md)も確かめてください。
 
-## 貼り方
+<a id="貼り方"></a>
 
-### GitHub の README
+## :pushpin: 貼り方
+
+### :art: GitHub の README
 
 閲覧者のテーマ（ダーク / ライト）に合わせて画像が切り替わります。
 
@@ -102,7 +106,7 @@ npm run setup
 
 ランキングを貼るには、`now-playing` を `ranking` に変えます。
 
-### Web サイト
+### :globe_with_meridians: Web サイト
 
 ```html
 <iframe src="https://<username>.github.io/SpotifyEmbedded/"
@@ -112,7 +116,7 @@ npm run setup
 
 JSON での利用、ランキングの件数の変更などは [docs/static-mode.md](docs/static-mode.md) にあります。
 
-## 困ったとき
+## :question: 困ったとき
 
 | 症状 | 確かめること |
 |---|---|
@@ -122,7 +126,7 @@ JSON での利用、ランキングの件数の変更などは [docs/static-mode
 
 解決しないときは [Issue](https://github.com/Sh1n1230/SpotifyEmbedded/issues) で知らせてください。脆弱性は Issue に書かず、[SECURITY.md](SECURITY.md) の手順で報告してください。
 
-## ドキュメント
+## :books: ドキュメント
 
 | 文書 | 内容 |
 |---|---|
@@ -135,10 +139,10 @@ JSON での利用、ランキングの件数の変更などは [docs/static-mode
 | [設計メモ](docs/design.md) | 設計上の判断の理由 |
 | [変更履歴](CHANGELOG.md) | 版ごとの変更 |
 
-## コントリビューション
+## :busts_in_silhouette: コントリビューション
 
 [@Sh1n1230](https://github.com/Sh1n1230) が管理しています。開発の手順は [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
 
-## ライセンス
+## :scroll: ライセンス
 
 [MIT License](LICENSE)
