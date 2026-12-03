@@ -995,6 +995,66 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
       expect(callsTo('/chat/completions')).toHaveLength(0);
     });
 
+    describe('モデルかプロンプトの版が変わったら、同じ曲でもムード文を作り直す', () => {
+      interface Saved {
+        mood: { text: string; model: string | null };
+        mood_prompt_version?: number;
+      }
+      const saved = () => JSON.parse(read('snapshot.json')) as Saved;
+      const editSnapshot = (edit: (snapshot: Saved) => void): void => {
+        const snapshot = saved();
+        edit(snapshot);
+        writeFileSync(join(outDir, 'snapshot.json'), JSON.stringify(snapshot));
+      };
+      const run = () => generate({ outDir, count: 5, range: 'short_term', limit: 50, theme: 'dark', skipMood: false });
+      const PLAYED_AT = new Date(NOW.getTime() - 10 * 60 * 1000).toISOString();
+      const given = (playing: boolean): void => {
+        givenNowPlaying(playing ? aSpotifyTrack() : null);
+        if (!playing) givenRecentlyPlayed(aSpotifyTrack(), PLAYED_AT);
+        givenTopTracks([aSpotifyTrack()]);
+      };
+
+      async function secondRun(playing: boolean, change: () => void, llmFails = false): Promise<void> {
+        givenLlmConfigured();
+        givenLlmReplies('前回の文');
+        given(playing);
+        await run();
+
+        clearHandlers();
+        installDefaultHandlers();
+        moodCache.flushAll();
+        if (llmFails) respondWith((url) => (url.includes('/chat/completions') ? new Response('busy', { status: 503 }) : null));
+        else givenLlmReplies('作り直された文');
+        given(playing);
+        change();
+        await run();
+      }
+
+      const CHANGES: [string, () => void][] = [
+        ['モデル', () => vi.stubEnv('LLM_MODEL', 'another-model')],
+        ['モデルの記録（null）', () => editSnapshot((s) => (s.mood.model = null))],
+        ['プロンプトの版', () => editSnapshot((s) => (s.mood_prompt_version = 0))],
+        ['プロンプトの版の記録（無し）', () => editSnapshot((s) => delete s.mood_prompt_version)],
+      ];
+
+      it.each(CHANGES)('再生中: %s', async (_label, change) => {
+        await secondRun(true, change);
+        expect(saved().mood.text).toBe('作り直された文');
+      });
+
+      it.each(CHANGES)('停止中（履歴が新しくなくても）: %s', async (_label, change) => {
+        await secondRun(false, change);
+        expect(saved().mood.text).toBe('作り直された文');
+      });
+
+      it.each([true, false])('作り直しに失敗したら前の文を残し、次の回でまた試す（再生中: %s）', async (playing) => {
+        await secondRun(playing, () => editSnapshot((s) => (s.mood_prompt_version = 0)), true);
+        expect(saved().mood.text).toBe('前回の文');
+        // 今の版として記録すると、二度と作り直されない
+        expect(saved().mood_prompt_version).toBe(0);
+      });
+    });
+
     it('再生中の曲が前回と違えば、今までどおり生成する', async () => {
       givenLlmConfigured();
       givenLlmReplies('前回の文');

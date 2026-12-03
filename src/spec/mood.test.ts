@@ -12,6 +12,7 @@ import {
   resolveRankingMood,
   type RankingMoodRecord,
 } from '../core/rankingMood.js';
+import { RANKING_MOOD_PROMPT_VERSION } from '../llm/moodGenerator.js';
 import { generate } from '../cli/generate.js';
 import { chatCompletion } from '../llm/client.js';
 import { llmGenerationParams, llmKeyNotice, resolveLlm } from '../llm/settings.js';
@@ -859,8 +860,39 @@ describe('要件6: ランキングにもムード文が付くが、顔ぶれが�
           count: 5,
           track_ids: [1, 2, 3, 4, 5].map((n) => `track-${n}`),
           mood: { text: '一回目の文', generated_at: NOW_ISO, model: 'spec-model' },
+          prompt_version: RANKING_MOOD_PROMPT_VERSION,
         },
       ]);
+    });
+
+    /** snapshot.json の値を書き換える（前回の実行と、モデルやプロンプトの版が違う状態を作る） */
+    function editSnapshot(edit: (snapshot: { ranking_moods: RankingMoodRecord[] }) => void): void {
+      const snapshot = JSON.parse(read('snapshot.json')) as { ranking_moods: RankingMoodRecord[] };
+      edit(snapshot);
+      writeFileSync(join(outDir, 'snapshot.json'), JSON.stringify(snapshot));
+    }
+
+    const CHANGES: [string, () => void][] = [
+      ['モデルが変わった', () => vi.stubEnv('LLM_MODEL', 'another-model')],
+      [
+        'モデルの記録が無い（null）',
+        () => editSnapshot((s) => s.ranking_moods.forEach((r) => (r.mood.model = null))),
+      ],
+      ['プロンプトの版が違う', () => editSnapshot((s) => s.ranking_moods.forEach((r) => (r.prompt_version = 0)))],
+      ['プロンプトの版の記録が無い', () => editSnapshot((s) => s.ranking_moods.forEach((r) => delete r.prompt_version))],
+    ];
+
+    it.each(CHANGES)('顔ぶれが同じでも、%sら作り直す', async (_label, change) => {
+      givenLlmReplies('一回目の文');
+      givenNowPlaying(null);
+      givenTopTracks(ranking(...TOP10));
+      await runGenerate();
+
+      nextRun(ranking(...TOP10));
+      change();
+      await runGenerate();
+
+      expect(read('ranking.svg')).toContain('二回目の文');
     });
 
     it('次の実行で顔ぶれが同じなら、LLM を呼ばずに前回の文を使う', async () => {

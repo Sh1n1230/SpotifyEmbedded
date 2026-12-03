@@ -16,11 +16,13 @@
  * - 順位の入れ替わりは無視する（集合として比べる）。好みの傾向は変わらない。
  * - 比較対象は「前回見た顔ぶれ」ではなく「生成時点の顔ぶれ」。少しずつの変化も
  *   積み重なればいずれ閾値を超え、再生成される。
+ * - モデルかプロンプトの版が変わったら、顔ぶれが同じでも作り直す。
  * - 使うのは静的モードだけ（ライブAPIはランキングを扱わない）。記録は呼び出し側の
  *   generate が snapshot.json に持ち越す。
  */
-import { generateRankingMood } from '../llm/moodGenerator.js';
+import { generateRankingMood, RANKING_MOOD_PROMPT_VERSION } from '../llm/moodGenerator.js';
 import { currentLlmModel } from '../llm/settings.js';
+import { isMoodCurrent } from './mood.js';
 import { rangeLabelJa } from './topTracksParams.js';
 import type { MoodResult, TopTrackEntry, TopTracksRange } from '../types/index.js';
 
@@ -39,6 +41,8 @@ export interface RankingMoodRecord {
   /** 生成時点の上位曲ID（順位順）。 */
   track_ids: string[];
   mood: MoodResult;
+  /** 生成時点の RANKING_MOOD_PROMPT_VERSION。これが導入される前の記録には無い */
+  prompt_version?: number;
 }
 
 function basisOf(tracks: TopTrackEntry[], count: number): string[] {
@@ -62,6 +66,7 @@ export function isRankingMoodFresh(
   trackIds: string[]
 ): boolean {
   if (!previous || previous.range !== range || previous.count !== count || trackIds.length === 0) return false;
+  if (!isMoodCurrent(previous.mood, previous.prompt_version, RANKING_MOOD_PROMPT_VERSION)) return false;
   const before = new Set(previous.track_ids);
   const newcomers = trackIds.filter((id) => !before.has(id)).length;
   return newcomers < rankingMoodRefreshThreshold(count);
@@ -94,6 +99,7 @@ export async function resolveRankingMood(
       count,
       track_ids: trackIds,
       mood: { text, generated_at: new Date().toISOString(), model: currentLlmModel() },
+      prompt_version: RANKING_MOOD_PROMPT_VERSION,
     };
   } catch (err) {
     console.error(
