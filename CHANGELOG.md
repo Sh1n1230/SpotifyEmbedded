@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-03
+
 ### アップグレード時に確かめること
 
 - LLM の設定の別名を読まなくなりました。`OPENAI_API_KEY`・`OPENROUTER_API_KEY`・`GROQ_API_KEY`・`GEMINI_API_KEY`・`GOOGLE_API_KEY` は `LLM_API_KEY` に、`OPENAI_BASE_URL` は `LLM_BASE_URL` に、`GROQ_MODEL` は `LLM_MODEL` に書き換えてください。送り先をキーの名前から決めることもなくなったので、Gemini 以外では `LLM_BASE_URL` と `LLM_MODEL` も設定してください（無いとムード文なしになるか、失敗します）（#608）
@@ -37,7 +39,8 @@
 
 ### 内部
 
-- 開発用の依存の脆弱性に対応しました（cross-spawn 7.1.2・minimatch 11.0.9・ws 8.23.0）。配布物・Workers のバンドル・Docker イメージには入っていません
+- 依存を更新しました（hono 4.13.22・@hono/node-server 2.1.11・wrangler 4.168.0 など）
+- 開発用の依存の脆弱性に対応しました（cross-spawn 7.1.2・minimatch 11.0.9・ws 8.23.0）。配布物と Workers のバンドルには入っていません
 - Release の SBOM を、GitHub の依存グラフではなくタグのコミットの `package-lock.json` から作るようにしました（#614）
 
 ## [1.10.0] - 2026-12-02
@@ -342,7 +345,8 @@
 
 - リリースの成果物のパッケージングを直す
 
-[Unreleased]: https://github.com/Sh1n1230/SpotifyEmbedded/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/Sh1n1230/SpotifyEmbedded/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/Sh1n1230/SpotifyEmbedded/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/Sh1n1230/SpotifyEmbedded/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/Sh1n1230/SpotifyEmbedded/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/Sh1n1230/SpotifyEmbedded/compare/v1.7.0...v1.8.0
