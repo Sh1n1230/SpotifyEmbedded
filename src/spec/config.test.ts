@@ -345,7 +345,7 @@ describe('設定は「環境変数 → data/auth.json」の順に解決し、.en
   });
 });
 
-describe('秘密情報を書いたファイルは、git にも Docker イメージにも入らない', () => {
+describe('秘密情報を書いたファイルは、git に入らない', () => {
   function patterns(file: string): string[] {
     return readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')
       .split('\n')
@@ -358,12 +358,6 @@ describe('秘密情報を書いたファイルは、git にも Docker イメー�
 
     expect(ignore).toEqual(expect.arrayContaining(['.env*', '!.env.example', '.dev.vars*', '!.dev.vars.example']));
     expect(ignore).toContain('data/');
-  });
-
-  it('.dockerignore も同じ範囲を除く', () => {
-    const ignore = patterns('.dockerignore');
-
-    expect(ignore).toEqual(expect.arrayContaining(['.env', '.env.*', '!.env.example', '.dev.vars*', 'data']));
   });
 });
 

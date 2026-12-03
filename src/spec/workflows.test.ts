@@ -114,17 +114,6 @@ describe('ワークフロー定義 (.github/workflows/ci.yml)', () => {
     expect(JSON.stringify(ci.jobs['workers-bundle'])).not.toContain('secrets.');
   });
 
-  it('Docker イメージをビルドして起動し、/health を確かめる（push はしない）', () => {
-    expect(runs('docker')).toContain('docker build');
-    expect(runs('docker')).toContain('/health');
-    // HEALTHCHECK・root で動かないこと・SIGTERM ですぐ終わること
-    expect(runs('docker')).toContain('.State.Health.Status');
-    expect(runs('docker')).toContain('id -u');
-    expect(runs('docker')).toContain('docker stop');
-    expect(runs('docker')).not.toContain('docker push');
-    expect(JSON.stringify(ci.jobs['docker'])).not.toContain('secrets.');
-  });
-
   it('npm pack の成果物を空のフォルダに入れて、CLI が起動することを確かめる', () => {
     expect(runs('package')).toContain('npm pack');
     expect(runs('package')).toContain('npm install --ignore-scripts');

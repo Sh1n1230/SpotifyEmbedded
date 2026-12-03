@@ -1,5 +1,5 @@
 /**
- * Node の常駐サーバー（npm run dev / Docker）のエントリ。
+ * Node の常駐サーバー（npm run dev / npm start）のエントリ。
  * Cloudflare Workers のエントリは src/worker.ts。
  */
 import 'dotenv/config';
@@ -46,7 +46,7 @@ if (llm.kind === 'unconfigured') {
 const llmNotice = llmKeyNotice();
 if (llmNotice) console.warn(`ℹ️  ${llmNotice}\n`);
 
-// ローカル開発では * のままでよいので、本番相当（NODE_ENV=production、Docker の既定）でだけ警告する
+// ローカル開発では * のままでよいので、本番相当（NODE_ENV=production）でだけ警告する
 const corsWarning = process.env['NODE_ENV'] === 'production' ? openCorsWarning(config.server.corsOrigins) : null;
 if (corsWarning) console.warn(`⚠️  ${corsWarning}\n`);
 for (const problem of analyzeCorsOrigins(process.env['CORS_ORIGIN']).problems) console.warn(`⚠️  ${problem}\n`);
@@ -93,13 +93,11 @@ server.on('error', (err: NodeJS.ErrnoException) => {
   throw err;
 });
 
-/** 処理中のリクエストを待つ上限。超えたら強制終了する（docker stop の既定の猶予は10秒）。 */
+/** 処理中のリクエストを待つ上限。超えたら強制終了する（停止の猶予が10秒程度の環境に収める）。 */
 const SHUTDOWN_TIMEOUT_MS = 5000;
 
 /**
- * Docker では Node が PID 1 になり、ハンドラの無い SIGTERM / SIGINT では終了しない
- * （docker stop が猶予時間いっぱい待たされ、SIGKILL で切られる）。
- * https://github.com/nodejs/docker-node/blob/main/docs/BestPractices.md#handling-kernel-signals
+ * PID 1 で動くとき（コンテナなど）は、ハンドラの無い SIGTERM / SIGINT では終了しない。
  *
  * 新規の接続を止め、処理中のリクエストが終わったら終了する。
  */
@@ -123,7 +121,7 @@ process.on('SIGINT', shutdown);
 /**
  * リクエストの処理の外（裏の処理・後処理）で起きた、拾われなかった例外と Promise の拒否。
  * 続けると壊れた状態のまま応答し続けるおそれがあるので、原因を1行で出して終了し、再起動は実行環境
- * （Docker の restart ポリシー・Fly.io など）に任せる。リクエストの処理中の例外は app.onError が拾うので、ここには来ない。
+ * （systemd など）に任せる。リクエストの処理中の例外は app.onError が拾うので、ここには来ない。
  */
 function crash(kind: string, reason: unknown): void {
   const detail = reason instanceof Error ? (reason.stack ?? reason.message) : String(reason);

@@ -85,4 +85,4 @@ Node 版は残りの回数をヘッダーで返します（Workers 版は付け�
 
 | 変数名 | 説明 |
 |---|---|
-| `NODE_ENV` | `production` で本番相当として扱う。今は、`CORS_ORIGIN` が `*` のままなら Node 版が起動時に警告することにだけ使う（Docker の既定は `production`） |
+| `NODE_ENV` | `production` で本番相当として扱う。今は、`CORS_ORIGIN` が `*` のままなら Node 版が起動時に警告することにだけ使う |
