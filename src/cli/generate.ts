@@ -19,6 +19,7 @@ import {
   type RecentlyPlayed,
 } from '../core/collect.js';
 import { resolveRankingMood, type RankingMoodRecord } from '../core/rankingMood.js';
+import { retryTransientSpotifyError } from './retry.js';
 import { llmKeyNotice, resolveLlm } from '../llm/settings.js';
 import { missingAuthValues } from '../authStore.js';
 import { isTopTracksRange } from '../core/topTracksParams.js';
@@ -179,20 +180,22 @@ export async function generate(options: GenerateOptions): Promise<void> {
   let rankingError: unknown = null;
   const [nowPlaying, fetchedTopTracks] = await Promise.all([
     timed('再生状況', () =>
-      collectNowPlaying({
-        bypassCache: true,
-        skipMood: options.skipMood,
-        // 前回と同じ曲を再生中なら、前回のムード文を使う（LLM を呼ばず、文も実行ごとに変わらない）
-        knownMood: previous?.track && previous.mood ? { trackId: previous.track.id, mood: previous.mood } : null,
-      })
+      retryTransientSpotifyError(() =>
+        collectNowPlaying({
+          bypassCache: true,
+          skipMood: options.skipMood,
+          // 前回と同じ曲を再生中なら、前回のムード文を使う（LLM を呼ばず、文も実行ごとに変わらない）
+          knownMood: previous?.track && previous.mood ? { trackId: previous.track.id, mood: previous.mood } : null,
+        })
+      )
     ),
     // ランキングのムード文は snapshot.json を根拠に下で決める
-    timed('ランキング', () => collectTopTracks({ range: options.range, limit: options.limit })).catch(
-      (err: unknown) => {
-        rankingError = err;
-        return null;
-      }
-    ),
+    timed('ランキング', () =>
+      retryTransientSpotifyError(() => collectTopTracks({ range: options.range, limit: options.limit }))
+    ).catch((err: unknown) => {
+      rankingError = err;
+      return null;
+    }),
   ]);
   if (!fetchedTopTracks) {
     const reason = rankingError instanceof Error ? rankingError.message : String(rankingError);

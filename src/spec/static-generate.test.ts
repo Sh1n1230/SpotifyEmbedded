@@ -9,6 +9,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import { moodCache } from '../cache/index.js';
 import { collectNowPlaying, collectTopTracks } from '../core/collect.js';
 import { generate, forLog, SNAPSHOT_SCHEMA_VERSION } from '../cli/generate.js';
+import { SPOTIFY_RETRY_DELAY_MS } from '../cli/retry.js';
 import { renderRankingCard } from '../render/ranking.js';
 import { renderEmbedPage } from '../render/page.js';
 import type { TopTrackEntry } from '../types/index.js';
@@ -416,6 +417,60 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
         generate({ outDir, count: 5, extraCounts: [3, 3], range: 'short_term', limit: 10, theme: 'dark', skipMood: true })
       ).rejects.toThrow('--extra-counts');
       expect(callsTo('api.spotify.com')).toHaveLength(0);
+    });
+
+    describe('Spotify の一時的な障害（502・503・504）は、少し待って1回だけ再試行する', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      });
+
+      /** 再試行の待ち（3秒）を進めながら実行する。失敗はそのまま返す */
+      async function runWithTimers(): Promise<unknown> {
+        const result = runGenerate().then(
+          () => null,
+          (err: unknown) => err
+        );
+        await vi.advanceTimersByTimeAsync(SPOTIFY_RETRY_DELAY_MS);
+        return result;
+      }
+
+      /** path への最初の times 回だけ status を返す */
+      function givenFails(path: string, status: number, times: number): void {
+        let left = times;
+        respondWith((url) => (url.includes(path) && left-- > 0 ? new Response('Unavailable', { status }) : null));
+      }
+
+      it.each([
+        ['/me/player/currently-playing', 502],
+        ['/me/player/currently-playing', 503],
+        ['/me/player/currently-playing', 504],
+        ['/me/top/tracks', 503],
+      ])('%s が一度 %i を返しても生成できる', async (path, status) => {
+        givenNowPlaying(aSpotifyTrack());
+        givenTopTracks([aSpotifyTrack()]);
+        givenFails(path, status, 1);
+
+        expect(await runWithTimers()).toBeNull();
+        expect(callsTo(path)).toHaveLength(2);
+        expect(read('now-playing.json')).toContain('Midnight Drive');
+        expect(read('top-tracks.json')).toContain('Midnight Drive');
+      });
+
+      it('2回続けて失敗したら、それ以上は試さずに失敗する', async () => {
+        givenTopTracks([aSpotifyTrack()]);
+        givenFails('/me/player/currently-playing', 503, 99);
+
+        expect(await runWithTimers()).toBeInstanceOf(Error);
+        expect(callsTo('/me/player/currently-playing')).toHaveLength(2);
+      });
+
+      it.each([500, 403, 429])('%i は再試行しない', async (status) => {
+        givenTopTracks([aSpotifyTrack()]);
+        givenFails('/me/player/currently-playing', status, 99);
+
+        expect(await runWithTimers()).toBeInstanceOf(Error);
+        expect(callsTo('/me/player/currently-playing')).toHaveLength(1);
+      });
     });
 
     describe('ランキングの取得が失敗した回', () => {
