@@ -1,6 +1,6 @@
 /**
  * Canonical type definitions for SpotifyEmbedded.
- * These interfaces double as the YAML schema — the JSDoc comments
+ * These interfaces double as the public JSON schema — the JSDoc comments
  * describe the shape consumers will see in API responses.
  */
 
@@ -59,10 +59,10 @@ export interface SpotifyPlaybackState {
   timestamp: number;
 }
 
-// ── API response shapes (= YAML schema) ──────────────────────────────────────
+// ── API response shapes (= public schema) ──────────────────────────────────────
 
 /**
- * YAML schema for a track entry:
+ * Schema for a track entry:
  *
  * id: string
  * name: string           # 曲名
@@ -98,7 +98,7 @@ export interface TrackSummary {
 }
 
 /**
- * YAML schema for mood:
+ * Schema for mood:
  *
  * text: string           # 日本語ムード文 (例: "今ノリノリなようです")
  * generated_at: string   # ISO 8601
@@ -115,7 +115,7 @@ export interface MoodResult {
 }
 
 /**
- * YAML schema for /api/now-playing:
+ * Schema for /api/now-playing:
  *
  * is_playing: boolean
  * progress_ms: number | null   # fetched_at の時点の再生位置。再生していなければ null
@@ -177,7 +177,7 @@ export const MAX_RANKING_COUNT = 50;
 export const DEFAULT_RANKING_COUNT = 5;
 
 /**
- * YAML schema for a top-track entry:
+ * Schema for a top-track entry:
  *
  * rank: number
  * id: string
@@ -201,7 +201,7 @@ export interface TopTrackEntry extends TrackSummary {
 }
 
 /**
- * YAML schema for top-tracks.json / .yaml（静的モード専用。ライブAPIには無い）:
+ * Schema for top-tracks.json（静的モード専用。ライブAPIには無い）:
  *
  * range: "short_term" | "medium_term" | "long_term"
  * limit: 10 | 30 | 50     # リクエストした取得件数（実際の件数は tracks.length）

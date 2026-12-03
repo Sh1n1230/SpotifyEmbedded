@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### アップグレード時に確かめること
+
+- YAML での出力を削除しました。静的モードの `now-playing.yaml`・`top-tracks.yaml`・`last-played.yaml` と、ライブAPIの `?format=yaml`（`Accept: application/yaml`）が無くなります。同じ内容の JSON を使ってください（Hugo・Jekyll のデータファイルは JSON も読めます）。`?format=yaml` には JSON を返します（#608）
+
 ### 変更
 
 - 静的モード: LLM のモデルかプロンプトの版が変わったら、前回のムード文（再生中・停止中の曲、ランキング）を使い回さずに作り直すようにしました。作り直しに失敗した回は前の文を残します。更新後の最初の実行で一度作り直されます（#616）
