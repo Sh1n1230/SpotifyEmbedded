@@ -87,7 +87,8 @@
     "wrangler": "^4.162.0"
   },
   "overrides": {
-    "minimatch": "11.0.5",
-    "source-map-js": "1.2.2"
+    "minimatch": "11.0.9",
+    "source-map-js": "1.2.2",
+    "ws": "8.23.0"
   }
 }
