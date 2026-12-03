@@ -12,7 +12,7 @@
 
 | フィールド | 補足 |
 |---|---|
-| `progress_ms` | `fetched_at` の時点の再生位置。応答はキャッシュされるので（既定30秒、`NOW_PLAYING_CACHE_SECONDS`）、今の位置は `progress_ms +（現在時刻 − fetched_at）` で見積もります。一時停止やシークは反映されません。再生していなければ `null` |
+| `progress_ms` | `fetched_at` の時点の再生位置。応答はキャッシュされるので（30秒）、今の位置は `progress_ms +（現在時刻 − fetched_at）` で見積もります。一時停止やシークは反映されません。再生していなければ `null` |
 | `track.explicit` | Spotify の explicit。v1.8.0 以前の `snapshot.json` から引き継いだ曲は `false` |
 | `track.popularity`・`track.preview_url` | 2024年11月以降に作成された Spotify アプリでは API が返さないため、常に `null`（キーは残ります） |
 | `mood` | LLM が未設定のとき、生成に失敗したとき、曲が変わった直後で生成が5秒以内に終わらなかったときは `null` |

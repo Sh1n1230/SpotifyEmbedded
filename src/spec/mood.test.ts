@@ -15,7 +15,7 @@ import {
 import { RANKING_MOOD_PROMPT_VERSION } from '../llm/moodGenerator.js';
 import { generate } from '../cli/generate.js';
 import { chatCompletion } from '../llm/client.js';
-import { llmGenerationParams, llmKeyNotice, resolveLlm } from '../llm/settings.js';
+import { llmGenerationParams, resolveLlm } from '../llm/settings.js';
 import { createApp } from '../app.js';
 import { headerOf } from './support.js';
 import { renderRankingCard } from '../render/ranking.js';
@@ -1238,25 +1238,6 @@ describe('ムード文の生成のパラメータ（LLM_MAX_TOKENS・LLM_TEMPERA
     llmGenerationParams();
 
     expect(vi.mocked(console.warn).mock.calls.filter((args) => String(args[0]).includes(name))).toHaveLength(1);
-  });
-});
-
-describe('GOOGLE_API_KEY を LLM のキーとして使うときは、起動時に分かるようにする', () => {
-  it('GOOGLE_API_KEY だけがあるときに案内を返す', () => {
-    vi.stubEnv('GOOGLE_API_KEY', 'maps-or-gemini-key');
-
-    expect(llmKeyNotice()).toContain('GOOGLE_API_KEY を LLM（Gemini）の API キーとして使い');
-  });
-
-  it.each(['LLM_API_KEY', 'GEMINI_API_KEY'])('%s があればそちらを使うので、案内は出さない', (name) => {
-    vi.stubEnv('GOOGLE_API_KEY', 'maps-key');
-    vi.stubEnv(name, 'gemini-key');
-
-    expect(llmKeyNotice()).toBeNull();
-  });
-
-  it('LLM が未設定なら出さない', () => {
-    expect(llmKeyNotice()).toBeNull();
   });
 });
 

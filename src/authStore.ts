@@ -25,39 +25,15 @@ export interface StoredAuth {
 
 export type AuthField = keyof StoredAuth;
 
-/**
- * 各フィールドが読む環境変数名。先頭が正規名で、以降は別名。
- *
- * 別名を持たせているのは、GROQ_API_KEY や OPENAI_API_KEY といった
- * すでに設定されがちな名前をそのまま拾うため。旧バージョンからの
- * 移行でも設定を書き換えなくて済む。
- */
-const AUTH_ENV_NAMES: Record<AuthField, string[]> = {
-  spotifyClientId: ['SPOTIFY_CLIENT_ID'],
-  spotifyClientSecret: ['SPOTIFY_CLIENT_SECRET'],
-  spotifyRefreshToken: ['SPOTIFY_REFRESH_TOKEN'],
-  llmApiKey: [
-    'LLM_API_KEY',
-    'OPENAI_API_KEY',
-    'OPENROUTER_API_KEY',
-    'GROQ_API_KEY',
-    'GEMINI_API_KEY',
-    'GOOGLE_API_KEY',
-  ],
-  llmBaseUrl: ['LLM_BASE_URL', 'OPENAI_BASE_URL'],
-  llmModel: ['LLM_MODEL', 'GROQ_MODEL'],
+/** 各フィールドの環境変数名（読むときも、保存・表示するときも同じ名前）。 */
+export const AUTH_ENV: Record<AuthField, string> = {
+  spotifyClientId: 'SPOTIFY_CLIENT_ID',
+  spotifyClientSecret: 'SPOTIFY_CLIENT_SECRET',
+  spotifyRefreshToken: 'SPOTIFY_REFRESH_TOKEN',
+  llmApiKey: 'LLM_API_KEY',
+  llmBaseUrl: 'LLM_BASE_URL',
+  llmModel: 'LLM_MODEL',
 };
-
-/** 正規名と別名のすべて。設定ファイルから項目を消すときは、別名の行も消さないと値が生き残る。 */
-export function authEnvNames(field: AuthField): readonly string[] {
-  return AUTH_ENV_NAMES[field];
-}
-
-/** 保存や表示に使う正規の環境変数名。 */
-/** 各フィールドの正規名（AUTH_ENV_NAMES の先頭）。 */
-export const AUTH_ENV = Object.fromEntries(
-  Object.entries(AUTH_ENV_NAMES).map(([field, names]) => [field, names[0]])
-) as Record<AuthField, string>;
 
 export const AUTH_FIELDS = Object.keys(AUTH_ENV) as AuthField[];
 
@@ -165,23 +141,14 @@ function envValue(name: string): string | undefined {
   return cleanAuthValue(process.env[name], name);
 }
 
-/** 環境変数（別名を含む）→ data/auth.json の順で解決する。 */
+/** 環境変数 → data/auth.json の順で解決する。 */
 export function resolveAuthValue(field: AuthField): string | undefined {
-  for (const name of AUTH_ENV_NAMES[field]) {
-    const value = envValue(name);
-    if (value) return value;
-  }
-  return loadStoredAuth()[field];
-}
-
-/** 環境変数から読んでいるなら、その名前（別名を含む）。data/auth.json から・未設定なら null。 */
-export function authValueEnvName(field: AuthField): string | null {
-  return AUTH_ENV_NAMES[field].find((name) => envValue(name)) ?? null;
+  return envValue(AUTH_ENV[field]) ?? loadStoredAuth()[field];
 }
 
 /** その値をどこから読んでいるか。書き換えてよい保存先かを判断するために使う。 */
 export function authValueSource(field: AuthField): 'env' | 'file' | null {
-  if (authValueEnvName(field)) return 'env';
+  if (envValue(AUTH_ENV[field])) return 'env';
   return loadStoredAuth()[field] ? 'file' : null;
 }
 

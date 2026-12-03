@@ -46,7 +46,7 @@ The same core powers both. This split is the product's core idea — don't colla
   Don't replace this with a TTL. Only static mode uses it: `generate` keeps one record per shown count
   (`--count` plus each `--extra-counts`, which also writes `ranking-top<n>.svg`) in `snapshot.json` as `ranking_moods`.
   On LLM failure the previous record is kept, basis unchanged.
-- `src/cache/index.ts` — in-memory `TtlCache` instances for the live API: nowPlaying (30s; `NOW_PLAYING_CACHE_SECONDS`), mood
+- `src/cache/index.ts` — in-memory `TtlCache` instances for the live API: nowPlaying (30s), mood
   (24h, 200 keys; keyed by prompt version + model + track ID), art (24h, 20 keys). Not node-cache: it starts a timer at construction, which
   Workers forbids in global scope. Also an optional `DurableStore` (Workers KV binding `MOODS`)
   that `collect.ts` reads/writes through for per-track moods, because Workers isolates drop

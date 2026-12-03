@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
-import { parseNowPlayingCacheSeconds } from '../config.js';
 import {
   MissingConfigError,
   loadStoredAuth,
@@ -173,19 +172,17 @@ describe('設定は「環境変数 → data/auth.json」の順に解決し、.en
       return call ? headerOf(call, 'Authorization') : undefined;
     }
 
-    it.each(['OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GROQ_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY'])(
-      'よくある名前の %s に入っていても、そのまま拾う',
-      async (name) => {
-        vi.stubEnv(name, 'alias-key');
+    const FORMER_ALIASES = ['OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GROQ_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY'];
 
-        await collectNowPlaying();
+    it.each(FORMER_ALIASES)('読むのは LLM_API_KEY だけ。%s は別の用途のキーかもしれないので使わない', async (name) => {
+      vi.stubEnv(name, 'another-key');
 
-        expect(llmKeySent()).toBe('Bearer alias-key');
-      }
-    );
+      await collectNowPlaying();
 
-    it('LLM_API_KEY があれば、別名より優先する', async () => {
-      vi.stubEnv('GROQ_API_KEY', 'alias-key');
+      expect(callsTo('/chat/completions')).toHaveLength(0);
+    });
+
+    it('LLM_API_KEY のキーを送る', async () => {
       vi.stubEnv('LLM_API_KEY', 'canonical-key');
 
       await collectNowPlaying();
@@ -203,22 +200,17 @@ describe('設定は「環境変数 → data/auth.json」の順に解決し、.en
         vi.stubEnv('LLM_MODEL', '');
       });
 
-      it.each([
-        ['OPENAI_API_KEY', 'https://api.openai.com/v1/chat/completions'],
-        ['OPENROUTER_API_KEY', 'https://openrouter.ai/api/v1/chat/completions'],
-        ['GROQ_API_KEY', 'https://api.groq.com/openai/v1/chat/completions'],
-        ['GEMINI_API_KEY', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'],
-      ])('LLM_BASE_URL が無いとき、%s のキーはそのサービスに送る（既定の Gemini に送らない）', async (name, url) => {
-        vi.stubEnv(name, 'alias-key');
-        vi.stubEnv('LLM_MODEL', 'spec-model');
+      it('LLM_BASE_URL が無いときは、既定の Gemini に送る', async () => {
+        vi.stubEnv('LLM_API_KEY', 'key');
 
         await collectNowPlaying();
 
-        expect(llmUrlSent()).toBe(url);
+        expect(llmUrlSent()).toBe('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
       });
 
-      it.each(['GROQ_API_KEY', 'OPENAI_API_KEY'])('既定のモデルの無い送り先（%s）で LLM_MODEL が無ければ、ほかのサービスのモデル名を送らない', async (name) => {
-        vi.stubEnv(name, 'alias-key');
+      it('既定のモデルの無い送り先で LLM_MODEL が無ければ、ほかのサービスのモデル名を送らない', async () => {
+        vi.stubEnv('LLM_API_KEY', 'key');
+        vi.stubEnv('LLM_BASE_URL', 'https://api.groq.com/openai/v1');
 
         await collectNowPlaying();
 
@@ -306,13 +298,13 @@ describe('設定は「環境変数 → data/auth.json」の順に解決し、.en
         }
       });
 
-      it('LLM を外すと、別名で書かれたキーの行も消す（残すと別名から読まれて有効なままになる）', () => {
-        writeFileSync(envPath, '# メモ\nSPOTIFY_CLIENT_ID=id\nGROQ_API_KEY=old\nGROQ_MODEL=m\n');
+      it('LLM を外すと、その行だけを消す', () => {
+        writeFileSync(envPath, '# メモ\nSPOTIFY_CLIENT_ID=id\nLLM_API_KEY=old\nLLM_MODEL=m\nGROQ_API_KEY=other\n');
 
         const removed = upsertEnvFile(envPath, { llmApiKey: '', llmBaseUrl: '', llmModel: '' });
 
-        expect(readFileSync(envPath, 'utf8')).toBe('# メモ\nSPOTIFY_CLIENT_ID=id\n');
-        expect(removed).toEqual(['GROQ_API_KEY', 'GROQ_MODEL']);
+        expect(readFileSync(envPath, 'utf8')).toBe('# メモ\nSPOTIFY_CLIENT_ID=id\nGROQ_API_KEY=other\n');
+        expect(removed).toEqual(['LLM_API_KEY', 'LLM_MODEL']);
       });
 
       it.each([
@@ -361,33 +353,16 @@ describe('秘密情報を書いたファイルは、git に入らない', () => 
   });
 });
 
-describe('now-playing のキャッシュの秒数（NOW_PLAYING_CACHE_SECONDS）', () => {
-  it.each([
-    [undefined, 30],
-    ['', 30],
-    ['10', 10],
-    ['120', 120],
-    // 範囲の外は近い端に丸める
-    ['1', 5],
-    ['9999', 300],
-    // 数字だけを受け付ける
-    ['10abc', 30],
-    ['1e2', 30],
-    ['-5', 30],
-  ])('%j → %d 秒', (value, expected) => {
-    expect(parseNowPlayingCacheSeconds(value)).toBe(expected);
-  });
-
-  it('設定した秒数だけ Spotify を呼ばず、過ぎたら取り直す', async () => {
-    vi.stubEnv('NOW_PLAYING_CACHE_SECONDS', '10');
+describe('now-playing のキャッシュ（30秒）', () => {
+  it('30秒は Spotify を呼ばず、過ぎたら取り直す', async () => {
     givenNowPlaying(aSpotifyTrack());
 
     await collectNowPlaying();
-    vi.setSystemTime(NOW.getTime() + 9_000);
+    vi.setSystemTime(NOW.getTime() + 29_000);
     await collectNowPlaying();
     expect(callsTo('/me/player/currently-playing')).toHaveLength(1);
 
-    vi.setSystemTime(NOW.getTime() + 10_000);
+    vi.setSystemTime(NOW.getTime() + 30_000);
     await collectNowPlaying();
     expect(callsTo('/me/player/currently-playing')).toHaveLength(2);
   });
