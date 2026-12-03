@@ -225,7 +225,7 @@ npm run generate -- --no-mood         # LLM呼び出しをスキップ
 | `--refresh-ranking-mood` | — | 顔ぶれの変化に関わらずランキングムード文を再生成 |
 | `--index` | — | 検索エンジンのインデックスを許可（`noindex` と `robots.txt` を除外） |
 
-定期実行時の期間や件数を変更する場合は、ワークフローファイルを直接編集せず、リポジトリの **Settings → Secrets and variables → Actions → Variables** に `RANKING_RANGE`（`short_term` / `medium_term` / `long_term`）、`RANKING_COUNT`（1〜50）および `RANKING_EXTRA_COUNTS`（`--extra-counts` の値。例: `3`）を設定してください。優先順位は「手動実行時の入力 > Variables > 既定値」です。
+定期実行時の期間や件数を変更する場合は、ワークフローファイルを直接編集せず、リポジトリの **Settings → Secrets and variables → Actions → Variables** に `RANKING_RANGE`（`short_term` / `medium_term` / `long_term`）、`RANKING_COUNT`（1〜50）および `RANKING_EXTRA_COUNTS`（`--extra-counts` の値。例: `3`）を設定してください。優先順位は「手動実行時の入力 > Variables > 既定値」です。手動実行で `range` を `default`、`count` と `extra_counts` を空のままにすると、Variables の値が使われます。
 
 `ranking.svg` を貼った場所はそのままに、別の場所（例: プロフィールの README）には件数を絞った画像を貼りたい場合は、`RANKING_EXTRA_COUNTS` に `3` を設定し、そちらでは `ranking-top3.svg` / `ranking-top3-light.svg` を参照してください。
 

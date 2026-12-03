@@ -8,9 +8,15 @@
 
 ## [Unreleased]
 
+### 修正
+
+- Actions: ランキングの取得だけが失敗した回に、`ranking*.svg`・`top-tracks.json` / `.yaml` が公開ブランチから消え、`index.html` のランキングも消えていたのを直しました（#612）
+- Actions: `Update Spotify snapshot` を入力を変えずに手動実行すると、Variables の `RANKING_RANGE`・`RANKING_COUNT` が無視されていたのを直しました（#613）
+
 ### 内部
 
 - 開発用の依存の脆弱性に対応しました（cross-spawn 7.1.2・minimatch 11.0.9・ws 8.23.0）。配布物・Workers のバンドル・Docker イメージには入っていません
+- Release の SBOM を、GitHub の依存グラフではなくタグのコミットの `package-lock.json` から作るようにしました（#614）
 
 ## [1.10.0] - 2026-12-02
 
