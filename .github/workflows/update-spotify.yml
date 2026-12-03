@@ -121,7 +121,7 @@ jobs:
             else
               echo "スナップショットがないので新規作成します"
             fi
-            files=(top-tracks.json top-tracks.yaml ranking.svg ranking-light.svg)
+            files=(top-tracks.json ranking.svg ranking-light.svg)
             IFS=', ' read -r -a counts <<< "$EXTRA_COUNTS"
             for n in "${counts[@]}"; do
               # 値の検査は generate がする。ここではファイル名に使える形だけを通す

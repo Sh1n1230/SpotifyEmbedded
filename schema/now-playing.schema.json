@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/Sh1n1230/SpotifyEmbedded/main/schema/now-playing.schema.json",
   "title": "now-playing",
-  "description": "ライブAPIの /api/now-playing と、静的モードの now-playing.json / .yaml（同じ形）",
+  "description": "ライブAPIの /api/now-playing と、静的モードの now-playing.json（同じ形）",
   "type": "object",
   "additionalProperties": false,
   "required": [
