@@ -27,7 +27,7 @@ ${DATA_RULE}
 
 /**
  * 曲ごとのムード文のプロンプトの版。SYSTEM_INSTRUCTION や組み立て方を変えて、保存済みの文
- * （メモリ・Workers KV）を使い回したくないときに上げる。キャッシュのキーに入る（src/core/collect.ts）。
+ * （メモリ・Workers KV・snapshot.json）を使い回したくないときに上げる。キャッシュのキーと snapshot.json に入る。
  */
 export const MOOD_PROMPT_VERSION = 2;
 
@@ -132,6 +132,12 @@ ${DATA_RULE}
 - 最近は夜に似合う曲ばかり聴いているようです
 - この半年はずっとアップテンポな気分のようです
 - この1年はエモーショナルな曲に浸っていたようです`;
+
+/**
+ * ランキングのムード文のプロンプトの版。RANKING_SYSTEM_INSTRUCTION や組み立て方を変えて、snapshot.json の文を
+ * 使い回したくないときに上げる（src/core/rankingMood.ts）。
+ */
+export const RANKING_MOOD_PROMPT_VERSION = 1;
 
 /** ランキング全体のムード文。呼び出しの要否は src/core/rankingMood.ts が決める。 */
 export async function generateRankingMood(params: {
