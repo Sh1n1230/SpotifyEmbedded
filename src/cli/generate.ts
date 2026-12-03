@@ -18,6 +18,7 @@ import {
   collectTopTracks,
   type RecentlyPlayed,
 } from '../core/collect.js';
+import { MOOD_PROMPT_VERSION } from '../llm/moodGenerator.js';
 import { resolveRankingMood, type RankingMoodRecord } from '../core/rankingMood.js';
 import { retryTransientSpotifyError } from './retry.js';
 import { llmKeyNotice, resolveLlm } from '../llm/settings.js';
@@ -80,6 +81,8 @@ interface Snapshot {
   state: PlaybackState;
   track: TrackSummary | null;
   mood: MoodResult | null;
+  /** mood の生成時点の MOOD_PROMPT_VERSION。これが導入される前のスナップショットと、mood が無いときは無い */
+  mood_prompt_version?: number;
   /** その曲を「再生中」として最後に観測した時刻（履歴由来なら聴き終えた時刻） */
   observed_at: string;
   /**
@@ -185,7 +188,9 @@ export async function generate(options: GenerateOptions): Promise<void> {
           bypassCache: true,
           skipMood: options.skipMood,
           // 前回と同じ曲を再生中なら、前回のムード文を使う（LLM を呼ばず、文も実行ごとに変わらない）
-          knownMood: previous?.track && previous.mood ? { trackId: previous.track.id, mood: previous.mood } : null,
+          knownMood: previous?.track && previous.mood
+            ? { trackId: previous.track.id, mood: previous.mood, promptVersion: previous.mood_prompt_version }
+            : null,
         })
       )
     ),
@@ -221,7 +226,12 @@ export async function generate(options: GenerateOptions): Promise<void> {
           collectRecentlyPlayed({
             skipMood: options.skipMood,
             previous: previous?.track
-              ? { trackId: previous.track.id, mood: previous.mood, observedAt: previous.observed_at }
+              ? {
+                  trackId: previous.track.id,
+                  mood: previous.mood,
+                  promptVersion: previous.mood_prompt_version,
+                  observedAt: previous.observed_at,
+                }
               : null,
           })
         ),
@@ -255,6 +265,7 @@ export async function generate(options: GenerateOptions): Promise<void> {
   const resolved = resolveSnapshot(nowPlaying, recent, previous);
   const snapshot: Snapshot = {
     ...resolved.snapshot,
+    ...moodPromptVersion(resolved.snapshot.mood, previous),
     ranking_moods: rankingMoods,
     schema_version: SNAPSHOT_SCHEMA_VERSION,
     generator_version: VERSION,
@@ -476,6 +487,13 @@ function resolveSnapshot(
   }
 
   return { source: null, snapshot: { state: 'idle', track: null, mood: null, observed_at: nowPlaying.fetched_at } };
+}
+
+/** 前回の文をそのまま残したなら前回の版、今回作ったなら今の版。引き継いだ文は previous.mood と同じオブジェクト。 */
+function moodPromptVersion(mood: MoodResult | null, previous: Snapshot | null): Pick<Snapshot, 'mood_prompt_version'> {
+  if (!mood) return {};
+  const version = mood === previous?.mood ? previous.mood_prompt_version : MOOD_PROMPT_VERSION;
+  return version === undefined ? {} : { mood_prompt_version: version };
 }
 
 /** iframe ページには、SVGと同じ「最後に聴いた曲」を見せる。 */

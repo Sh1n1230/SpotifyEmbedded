@@ -21,14 +21,15 @@ on:
   workflow_dispatch:
     inputs:
       range:
-        description: 'ランキングの集計期間'
+        description: 'ランキングの集計期間（default なら Variables、それも無ければ short_term）'
         type: choice
-        default: short_term
-        options: [short_term, medium_term, long_term]
+        # default は「指定しない」。実際の値を既定にすると、手動実行が常に Variables より優先される
+        default: default
+        options: [default, short_term, medium_term, long_term]
       count:
-        description: 'ランキングの表示件数（1〜50）'
-        type: number
-        default: 5
+        description: 'ランキングの表示件数（1〜50。空なら Variables、それも無ければ 5）'
+        type: string
+        default: ''
       extra_counts:
         description: '別に出力するランキング画像の件数（カンマ区切り。例: 3 で ranking-top3.svg）'
         type: string
@@ -54,6 +55,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write # spotify-data ブランチへの push
+    env:
+      # 復元（ranking-top<n> のファイル名）と生成の両方で使う
+      EXTRA_COUNTS: ${{ inputs.extra_counts || vars.RANKING_EXTRA_COUNTS || '' }}
     steps:
       # ライブAPIだけを使うフォークには Spotify の Secrets が無い。そのまま進むと30分おきに失敗の通知が届くので省く
       # （deploy-workers.yml の Cloudflare の Secrets の確認と同じ形）
@@ -90,6 +94,8 @@ jobs:
 
       # 停止中は「最後に聴いた曲」を前回の観測から引き継ぐ。
       # そのために公開ブランチの snapshot.json を復元しておく。
+      # ランキングのファイルも戻す: 取得に失敗した回は generate が書かず、公開は out/ の中身で丸ごと置き換えるため、
+      # 戻さないと公開ブランチから消える。件数の指定から外した ranking-top<n> は、残り続けるので戻さない。
       - name: Restore previous snapshot
         if: steps.secrets.outputs.configured == 'true'
         env:
@@ -101,14 +107,27 @@ jobs:
           if git -c credential.helper= \
             -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$GITHUB_TOKEN"; }; f' \
             fetch --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" spotify-data 2>/dev/null; then
-            # 直接 out/ へ書くと、ブランチに snapshot.json が無いときに空のファイルが残る
+            # 直接 out/ へ書くと、ブランチにそのファイルが無いときに空のファイルが残る
             # （次のステップが読めないと警告する）。取れたときだけ置く
-            if git show FETCH_HEAD:snapshot.json > "$RUNNER_TEMP/snapshot.json" 2>/dev/null; then
-              mv "$RUNNER_TEMP/snapshot.json" out/snapshot.json
+            restore() {
+              if git show "FETCH_HEAD:$1" > "$RUNNER_TEMP/restored" 2>/dev/null; then
+                mv "$RUNNER_TEMP/restored" "out/$1"
+              else
+                return 1
+              fi
+            }
+            if restore snapshot.json; then
               echo "前回のスナップショットを復元しました"
             else
               echo "スナップショットがないので新規作成します"
             fi
+            files=(top-tracks.json top-tracks.yaml ranking.svg ranking-light.svg)
+            IFS=', ' read -r -a counts <<< "$EXTRA_COUNTS"
+            for n in "${counts[@]}"; do
+              # 値の検査は generate がする。ここではファイル名に使える形だけを通す
+              if [[ "$n" =~ ^[0-9]+$ ]]; then files+=("ranking-top$n.svg" "ranking-top$n-light.svg"); fi
+            done
+            for file in "${files[@]}"; do restore "$file" || true; done
           else
             echo "spotify-data ブランチを取得できませんでした（初回はまだありません）"
           fi
@@ -126,9 +145,8 @@ jobs:
           # 定期実行の期間と件数は、このファイルを書き換えずに Settings → Secrets and variables → Actions → Variables の
           # RANKING_RANGE（short_term | medium_term | long_term）・RANKING_COUNT（1〜50）・
           # RANKING_EXTRA_COUNTS（--extra-counts。例: 3）で変えられる
-          RANGE: ${{ inputs.range || vars.RANKING_RANGE || 'short_term' }}
+          RANGE: ${{ (inputs.range != 'default' && inputs.range) || vars.RANKING_RANGE || 'short_term' }}
           COUNT: ${{ inputs.count || vars.RANKING_COUNT || '5' }}
-          EXTRA_COUNTS: ${{ inputs.extra_counts || vars.RANKING_EXTRA_COUNTS || '' }}
           REFRESH_RANKING_MOOD: ${{ inputs.refresh_ranking_mood }}
         run: |
           # LLM の有無は generate が判定する（ここで分岐すると、設定の読み方が増えたときにずれる）。
