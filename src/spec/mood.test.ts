@@ -1,6 +1,6 @@
 /** ムード文（要件5・6）。LLM は任意機能で、何が起きても曲情報は出る。方針は ./support.ts の冒頭を参照。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -931,6 +931,50 @@ describe('要件6: ランキングにもムード文が付くが、顔ぶれが�
       expect(
         (JSON.parse(read('snapshot.json')) as { ranking_moods: { count: number }[] }).ranking_moods.map((r) => r.count)
       ).toEqual([5]);
+    });
+
+    it.each([
+      ['少ない', 3],
+      ['多い', 8],
+    ])('--page-count が --count より%sなら、iframe 用ページには、その件数の曲を根拠にした文を出す', async (_label, pageCount) => {
+      // 件数ごとに違う文を返す（どの件数の文かを見分ける）
+      respondWith((url, init) => {
+        if (!url.includes('/chat/completions')) return null;
+        const n = ((init?.body as string).match(/Song \d+/g) ?? []).length;
+        return jsonOk({ choices: [{ message: { content: n === 5 ? '五曲の文のようです' : `${n === pageCount ? 'ページ' : '別'}の文のようです` } }] });
+      });
+      givenNowPlaying(null);
+      givenTopTracks(ranking(...TOP10));
+      const run = () =>
+        generate({ outDir, count: 5, pageCount, range: 'short_term', limit: 50, theme: 'dark', skipMood: false });
+      await run();
+
+      expect(read('index.html')).toContain('ページの文のようです');
+      expect(read('index.html')).not.toContain('五曲の文のようです');
+      expect(read('ranking.svg')).toContain('五曲の文のようです');
+      expect((JSON.parse(read('top-tracks.json')) as { mood: { text: string } }).mood.text).toBe('五曲の文のようです');
+      expect(rankingMoodCalls()).toHaveLength(2);
+
+      // 顔ぶれが同じなら使い回す
+      clearCalls();
+      await run();
+      expect(rankingMoodCalls()).toHaveLength(0);
+      expect(read('index.html')).toContain('ページの文のようです');
+
+      // ランキングを取れなかった回も、前回のランキングとその件数の文を出す
+      respondWith((url) => (url.includes('/me/top/tracks') ? new Response('boom', { status: 500 }) : null));
+      await run();
+      expect(read('index.html')).toContain('ページの文のようです');
+    });
+
+    it('--page-count が --extra-counts と同じ件数なら、文は1つを共用する', async () => {
+      givenLlmReplies('一回目の文');
+      givenNowPlaying(null);
+      givenTopTracks(ranking(...TOP10));
+      await generate({ outDir, count: 5, extraCounts: [3], pageCount: 3, range: 'short_term', limit: 50, theme: 'dark', skipMood: false });
+
+      expect(rankingMoodCalls()).toHaveLength(2);
+      expect(readdirSync(outDir).filter((name) => name.startsWith('ranking'))).toEqual(['ranking-top3.svg', 'ranking.svg']);
     });
 
     it.each([
