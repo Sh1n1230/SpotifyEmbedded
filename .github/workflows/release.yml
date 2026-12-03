@@ -78,11 +78,10 @@ jobs:
         with:
           subject-path: release/*.tgz
 
-      # 依存の一覧（SPDX 形式の SBOM）。GitHub の依存グラフから、タグの時点のものを書き出す
+      # 依存の一覧（SPDX 形式の SBOM、開発用の依存も含む）。タグのコミットの package-lock.json から作る
+      # （GitHub の依存グラフの API が返すのは既定のブランチの依存で、タグと食い違いうるため使わない）
       - name: SBOM を書き出す
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY/dependency-graph/sbom" --jq '.sbom' > release/sbom.spdx.json
+        run: npm sbom --sbom-format spdx --package-lock-only > release/sbom.spdx.json
 
       - name: Create GitHub Release
         env:
