@@ -1,10 +1,36 @@
-# API の詳細
+# API リファレンス
 
-[README の APIリファレンス](../README.md#apiリファレンス)の補足です。応答の形そのものは [JSON Schema](../schema/) が正です。
+ライブAPIのエンドポイントと、静的モードの JSON の補足です。応答の形は [JSON Schema](../schema/) で定義しています。
 
 ## `GET /api/now-playing`
 
-- JSON を返します
+再生中の曲とムード文を JSON で返します。
+
+```json
+{
+  "is_playing": true,
+  "progress_ms": 42000,
+  "track": {
+    "id": "5wujBwqG7INdStqGd4tRMX",
+    "name": "Armed And Dangerous",
+    "artist": "Juice WRLD",
+    "album": "Goodbye & Good Riddance",
+    "album_art_url": "https://i.scdn.co/image/...",
+    "duration_ms": 169999,
+    "explicit": true,
+    "popularity": null,
+    "spotify_url": "https://open.spotify.com/track/...",
+    "preview_url": null
+  },
+  "mood": {
+    "text": "ダークな気分に浸っているようです",
+    "generated_at": "2026-09-19T13:35:14.667Z",
+    "model": "gemini-3.1-flash-lite"
+  },
+  "fetched_at": "2026-09-19T13:35:14.669Z"
+}
+```
+
 - 成功の応答は `Cache-Control: public, max-age=0, must-revalidate`、エラーの応答は `Cache-Control: no-store` です
 - 時刻（`fetched_at`・`mood.generated_at`）はすべて UTC の ISO 8601（`Z` 付き）です
 
@@ -61,12 +87,12 @@ Node 版は残りの回数をヘッダーで返します（Workers 版は付け�
 
 ## 埋め込み用エンドポイント
 
-| パス | クエリパラメータ |
-|---|---|
-| `GET /embed` | `theme`（`dark` / `light` / `auto`）・`transparent`・`refresh`（秒、10〜3600、既定30）・`max_width`（px、240〜1920、既定460。`full` で親の幅いっぱい） |
-| `GET /badge.svg` | `theme`（`dark` / `light`）。背景は透過 |
-| `GET /embed.js` | — |
-| `GET /health` | —。`{ "status": "ok", "version": "<動いている版>" }` を返す |
+| パス | 内容 | クエリパラメータ |
+|---|---|---|
+| `GET /embed` | iframe 用の HTML | `theme`（`dark` / `light` / `auto`）・`transparent`・`refresh`（秒、10〜3600、既定30）・`max_width`（px、240〜1920、既定460。`full` で親の幅いっぱい） |
+| `GET /badge.svg` | カードの SVG | `theme`（`dark` / `light`）。背景は透過 |
+| `GET /embed.js` | 埋め込み用のスクリプト | — |
+| `GET /health` | 稼働状態と版 | —。`{ "status": "ok", "version": "<動いている版>" }` を返す |
 
 - `/badge.svg`・`/embed`・`/embed.js`・`/api/now-playing` は `Cross-Origin-Resource-Policy: cross-origin` を返すので、`Cross-Origin-Embedder-Policy: require-corp` を有効にしたサイトにも埋め込めます
 - `/embed.js` は `Cache-Control: public, max-age=300, must-revalidate` で配ります（修正は5分以内に届きます）
@@ -78,10 +104,4 @@ Node 版は残りの回数をヘッダーで返します（Workers 版は付け�
 ライブAPIにランキングのエンドポイントはありません。静的モードが `top-tracks.json` として出力します。
 
 - 各曲には `rank` と `genres` が付きます。`genres` は、2024年11月以降に作成された Spotify アプリでは取得できないため空配列になります
-- `mood` はランキング全体のムード文です（LLM が未設定なら `null`）。表示件数（`--count`）の上位曲の 1/3 以上が入れ替わったときだけ作り直すので、使い回した回は `mood.generated_at` が `fetched_at` より前の時刻になります（[設計メモ](../README.md#ランキングのムード文を毎回作らない理由)）
-
-## README の設定表に無い環境変数
-
-| 変数名 | 説明 |
-|---|---|
-| `NODE_ENV` | `production` で本番相当として扱う。今は、`CORS_ORIGIN` が `*` のままなら Node 版が起動時に警告することにだけ使う |
+- `mood` はランキング全体のムード文です（LLM が未設定なら `null`）。表示件数（`--count`）の上位曲の 1/3 以上が入れ替わったときだけ作り直すので、使い回した回は `mood.generated_at` が `fetched_at` より前の時刻になります（[設計メモ](design.md#ランキングのムード文を毎回作らない理由)）

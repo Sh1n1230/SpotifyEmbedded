@@ -15,7 +15,7 @@ export type CatalogTrack = SpotifyTrack & { id: string };
  *
  * このプロジェクトの描画はどこも 640px を使わず、albumArtAtSize() で 300px・64px に差し替えている（大きい画像は表示が遅れる）。
  * それでも公開スキーマには最大のものを入れる: JSON の利用側が何 px で描くかはこちらでは分からず、大きい版から小さい版は
- * URL の差し替えで作れるが（README の「ジャケ写のサイズ」）、逆は情報が足りない。v1 からの値を変えない意味もある。
+ * URL の差し替えで作れるが、逆は情報が足りない。v1 からの値を変えない意味もある。
  */
 export function pickAlbumArt(images: SpotifyImage[]): string {
   const large = images
