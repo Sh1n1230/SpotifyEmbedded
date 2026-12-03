@@ -21,7 +21,7 @@ The same core powers both. This split is the product's core idea — don't colla
   Rankings are static-only by design: they aggregate weeks-to-a-year, so they don't need
   per-second freshness. Don't add ranking routes to the live API.
 - **Live API mode**: the Hono app in `src/app.ts`, run by two entries — `src/index.ts` (Node:
-  `npm run dev`, Docker) and `src/worker.ts` (Cloudflare Workers, the recommended host; config in
+  `npm run dev`, `npm start`) and `src/worker.ts` (Cloudflare Workers, the recommended host; config in
   `wrangler.jsonc`, `npm run deploy`). Runtime differences (static files, rate limiter, KV) are
   injected by the entry; routes must stay runtime-neutral. Workers replaced Render because a
   sleeping free instance cold-starts slower than GitHub camo's timeout, so `badge.svg` broke in

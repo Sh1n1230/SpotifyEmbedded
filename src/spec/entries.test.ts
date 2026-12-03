@@ -160,7 +160,7 @@ function freePort(): Promise<number> {
 }
 
 describe('Node のエントリの終了', () => {
-  it.skipIf(process.platform === 'win32')('SIGTERM を受けたら、終了コード 0 で終わる（docker stop を待たせない）', async () => {
+  it.skipIf(process.platform === 'win32')('SIGTERM を受けたら、終了コード 0 で終わる（停止を待たせない）', async () => {
     const cwd = mkdtempSync(join(tmpdir(), 'spotify-embedded-signal-'));
     const port = await freePort();
     const child = spawn(process.execPath, ['--import', TSX_LOADER, fileURLToPath(new URL('../index.ts', import.meta.url))], {
@@ -328,14 +328,5 @@ describe('配布物', () => {
     const { VERSION } = await import('../version.js');
 
     expect(VERSION).toBe(pkg.version);
-  });
-
-  it('Docker の HEALTHCHECK は Node を起動せず、npm のキャッシュをイメージに入れない', () => {
-    const dockerfile = readFileSync(new URL('../../Dockerfile', import.meta.url), 'utf8');
-    const healthcheck = dockerfile.slice(dockerfile.indexOf('HEALTHCHECK'));
-
-    expect(healthcheck).toContain('wget -q -O /dev/null "http://127.0.0.1:${PORT:-3000}/health"');
-    expect(healthcheck.split('\nCMD [')[0]).not.toContain('node ');
-    expect(dockerfile.match(/RUN --mount=type=cache,target=\/root\/\.npm npm ci/g)).toHaveLength(2);
   });
 });

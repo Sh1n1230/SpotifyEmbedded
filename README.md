@@ -333,15 +333,16 @@ npx wrangler secret put LLM_API_KEY              # 任意
 - 楽曲ごとのムード文は Workers KV に永続化されます。実行インスタンスがリクエスト終了後に破棄されやすいため、インメモリキャッシュのみでは同一楽曲に対する重複推論を防げない構造への対策です（KV 無料枠の書き込み上限は1日1,000回）。
 - Workers 環境ではローカルファイルシステムが存在しないため、`data/auth.json` は利用されず、すべての設定を Wrangler のシークレット機能で環境変数として渡します。
 
-### Docker（Fly.io / Cloud Run / VPS）
+### Node.js（VPS など）
 
 ```bash
-docker build -t spotify-embedded .
-docker run -p 3000:3000 --env-file .env spotify-embedded
+npm ci --ignore-scripts
+npm run build
+npm start
 ```
 
-- **待機時の最小インスタンス数**: Cloud Run や Fly.io などのサーバーレスコンテナ環境では、待機時のマシン停止を無効化（最小インスタンス数を1以上に設定）してください。コールドスタートに数秒を要すると、GitHub camo が画像の取得を打ち切り、カード画像が表示されなくなります。
-- **リバースプロキシ配下での設定**: プロキシ配下に配置する場合は `TRUSTED_PROXY_HEADER`（Fly.io なら `fly-client-ip`、Cloud Run なら `x-forwarded-for`）を設定してください。未設定の場合、全接続元がプロキシの IP アドレスとして認識され、レート制限枠を全ユーザーで共有してしまいます。
+- **待機時の最小インスタンス数**: 待機時に停止する環境では、その停止を無効化（最小インスタンス数を1以上に設定）してください。コールドスタートに数秒を要すると、GitHub camo が画像の取得を打ち切り、カード画像が表示されなくなります。
+- **リバースプロキシ配下での設定**: プロキシ配下に配置する場合は `TRUSTED_PROXY_HEADER`（例: `fly-client-ip`、`x-forwarded-for`）を設定してください。未設定の場合、全接続元がプロキシの IP アドレスとして認識され、レート制限枠を全ユーザーで共有してしまいます。
 
 ### 静的モードとライブAPIの併用
 
@@ -450,7 +451,7 @@ GitHub Actions の `Update Spotify snapshot` が失敗する、またはライ�
 |---|---|
 | 静的モード（GitHub Actions） | `gh` CLI があれば `npm run setup` が自動更新します。未導入時はリポジトリの **Settings → Secrets and variables → Actions** で `SPOTIFY_REFRESH_TOKEN` を更新します。 |
 | Cloudflare Workers | `npx wrangler secret put SPOTIFY_REFRESH_TOKEN` を実行します。 |
-| Docker | `.env` またはマウントされた `data/auth.json` を更新してコンテナを再起動します。 |
+| Node.js | `.env` または `data/auth.json` を更新して再起動します。 |
 
 ### 認可完了後に 403 Forbidden となる
 

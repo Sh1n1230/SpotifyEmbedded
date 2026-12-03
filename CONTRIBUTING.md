@@ -5,7 +5,7 @@ SpotifyEmbedded へのコントリビューションに興味を持っていた�
 ## 開発の始め方
 
 Node.js は `.nvmrc` の版（24）を使います。`nvm use`（または fnm・Volta など `.nvmrc` を読むツール）で揃えられます。
-動作を保証する範囲は `package.json` の `engines`（22 以上）で、CI は 22 と 24 の両方で確かめます。Docker イメージと各デプロイのワークフローは 24 です。
+動作を保証する範囲は `package.json` の `engines`（22 以上）で、CI は 22 と 24 の両方で確かめます。各デプロイのワークフローは 24 です。
 
 CI（`.github/workflows/ci.yml`）と同じ検査を、同じ順番で手元でも実行できます。
 
@@ -19,7 +19,7 @@ npm run build
 
 依存パッケージの install スクリプトは実行しません（どれも無しで動きます）。
 
-CI はこのほかに、Workers 向けのバンドル（`npx wrangler deploy --dry-run`）、Docker イメージのビルドと起動、`npm pack` した成果物のインストールと起動、Windows（Node 24）でのテストと `npm pack` 後の起動も確かめます。
+CI はこのほかに、Workers 向けのバンドル（`npx wrangler deploy --dry-run`）、`npm pack` した成果物のインストールと起動、Windows（Node 24）でのテストと `npm pack` 後の起動も確かめます。
 
 `npm run setup` は、自分の Spotify の認証情報を使うときだけ実行してください。`.env`、`data/auth.json`、refresh_token、API キー、生成した個人のスナップショットは絶対にコミットしないでください。
 
@@ -47,7 +47,6 @@ npx vitest src/spec/mood.test.ts          # 変更を監視して実行し直す
 |---|---|---|
 | Node | `npm run dev` | 必須の値が無いと案内を出して終わる。ダミーの値を渡せば `/health` と失敗時のカード |
 | Workers | `.dev.vars.example` を `.dev.vars` にコピーして `npm run dev:worker` | `/health` と失敗時のカード |
-| Docker | `docker build -t spotify-embedded .` のあと `docker run -p 3000:3000 --env-file .env spotify-embedded` | ダミーの値で `/health` と失敗時のカード |
 
 振る舞いを変える PR では、その振る舞いを表すテストを追加・更新してください。カバレッジには下限（`vitest.config.ts` の `thresholds`）があり、全体の値がそれを下回ると CI が失敗します。網羅率を上げるための値ではなく、テストの無い経路を大きく足す変更を止めるための値で、実測より数ポイント下に置いています。
 
@@ -90,7 +89,7 @@ Dependabot（`.github/dependabot.yml`）は npm の minor / patch を1つの PR 
 
 | 項目 | 状態 |
 |---|---|
-| main のブランチ保護 | ルールセット「protect main」で、削除と force push を禁止し、`security`・`validate (22/24/26)`・`workers-bundle`・`docker`・`package (22/24/26)`・`actionlint` の通過を必須にする（`validate (26)`・`package (26)`・`actionlint` はこの変更で足したジョブなので、ルールセットにも加える）。例外なし。CI の Node のバージョンやジョブ名を変えるときは、ルールセットの必須チェックも更新する |
+| main のブランチ保護 | ルールセット「protect main」で、削除と force push を禁止し、`security`・`validate (22/24/26)`・`workers-bundle`・`package (22/24/26)`・`actionlint` の通過を必須にする（`validate (26)`・`package (26)`・`actionlint` はこの変更で足したジョブなので、ルールセットにも加える）。例外なし。CI の Node のバージョンやジョブ名を変えるときは、ルールセットの必須チェックも更新する |
 | Environment `cloudflare`（Workers へのデプロイ） | 承認の必須・ブランチの制限なし |
 | Environment `github-pages` | デプロイできるブランチを限定 |
 | Dependabot alerts | 有効（security updates の自動 PR は無効） |

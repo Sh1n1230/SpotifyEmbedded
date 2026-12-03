@@ -9,7 +9,7 @@ body:
       options:
         - 静的モード（GitHub Actions）
         - ライブAPI（Cloudflare Workers）
-        - ライブAPI（Node / Docker）
+        - ライブAPI（Node）
     validations:
       required: true
   - type: input
@@ -22,7 +22,7 @@ body:
   - type: input
     id: node
     attributes:
-      label: Node.js の版（Node・Docker・ローカルでの生成のとき）
+      label: Node.js の版（Node・ローカルでの生成のとき）
       placeholder: '例: 24.11.0（node --version）'
   - type: input
     id: llm

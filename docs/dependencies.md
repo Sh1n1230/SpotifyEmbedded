@@ -3,7 +3,7 @@
 `overrides` は推移的な依存の版を上書きする。Dependabot は overrides を更新しないので、
 ここに理由と外す条件を残し、見直しのたびに確かめる（見直しの手順は CONTRIBUTING の「依存の更新」）。
 
-いずれも devDependencies 経由で、Workers のバンドルと Docker イメージには入らない。
+いずれも devDependencies 経由で、Workers のバンドルには入らない。
 
 最終確認: 2026-12-03（`npm ls minimatch source-map-js ws` で、下の表の経由と版を確かめた）
 

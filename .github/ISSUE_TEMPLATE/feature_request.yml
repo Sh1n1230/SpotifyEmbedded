@@ -10,7 +10,7 @@ body:
       options:
         - 静的モード（GitHub Actions）
         - ライブAPI（Cloudflare Workers）
-        - ライブAPI（Node / Docker）
+        - ライブAPI（Node）
         - どれでも
     validations:
       required: true

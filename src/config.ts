@@ -72,7 +72,7 @@ export const config = {
     get port(): number {
       return parsePort(process.env['PORT']);
     },
-    /** 待ち受けるホスト。HOST が無ければすべてのインターフェース（Docker で必要）。 */
+    /** 待ち受けるホスト。HOST が無ければすべてのインターフェース。 */
     get host(): string | undefined {
       return process.env['HOST']?.trim() || undefined;
     },
