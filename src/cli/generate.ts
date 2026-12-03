@@ -117,7 +117,7 @@ const ROBOTS_FILE = 'robots.txt';
 /**
  * すべてのクローラーに、すべてのパスを辿らせない。robots.txt はホストの直下でだけ効くので、
  * GitHub Pages のプロジェクトサイト（<user>.github.io/<repo>/）では効かない（独自ドメインやユーザーサイトの直下では効く）。
- * そのため index.html には noindex も入れる。JSON・SVG には入れられないので、README に注意を書いている。
+ * そのため index.html には noindex も入れる。JSON・SVG には入れられないので、docs/privacy.md に注意を書いている。
  */
 const ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
 
@@ -367,7 +367,7 @@ export async function generate(options: GenerateOptions): Promise<void> {
   console.log(`\n生成しました: ${outDir}`);
   if (!process.env['CI']) {
     console.log('  README には now-playing.svg（ライトテーマは -light）、Web サイトには index.html を iframe で貼れます。');
-    console.log('  貼り方: https://github.com/Sh1n1230/SpotifyEmbedded#4-埋め込みコードの配置');
+    console.log('  貼り方: https://github.com/Sh1n1230/SpotifyEmbedded#貼り方');
   }
   writeStepSummary(snapshot, previous, shownRankingMoods, fetchedTopTracks !== null);
 }

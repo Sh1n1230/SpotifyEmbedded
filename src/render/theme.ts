@@ -92,7 +92,7 @@ const DATETIME_FORMAT_JST = new Intl.DateTimeFormat('en-US', {
  *
  * 年は、基準の時刻（now。生成した時刻）と違うときだけ付ける（「2025/10/16 21:04」）。静的モードは停止中も
  * 前回の曲を引き継ぐので、何か月も前の曲が残ることがあり、年が無いと今年の日付に見える。
- * タイムゾーンは付けない: 表示は日本語向けで日本時間に固定している（README にも書いている）。
+ * タイムゾーンは付けない: 表示は日本語向けで日本時間に固定している（docs/static-mode.md にも書いている）。
  */
 export function formatDateTimeJa(date: Date, now: Date = new Date()): string {
   const partsOf = (value: Date) => DATETIME_FORMAT_JST.formatToParts(value);

@@ -44,8 +44,9 @@ The same core powers both. This split is the product's core idea — don't colla
   record stores the IDs of the shown top tracks (`--count`) it was generated from, and is regenerated only
   when ≥1/3 of the shown top tracks are absent from that basis (order ignored; `rankingMoodRefreshThreshold`).
   Don't replace this with a TTL. Only static mode uses it: `generate` keeps one record per shown count
-  (`--count` plus each `--extra-counts`, which also writes `ranking-top<n>.svg`) in `snapshot.json` as `ranking_moods`.
-  On LLM failure the previous record is kept, basis unchanged.
+  (`--count`, `--page-count` and each `--extra-counts`, which also writes `ranking-top<n>.svg`) in `snapshot.json` as `ranking_moods`.
+  On LLM failure the previous record is kept, basis unchanged. A changed LLM model or prompt version (`MOOD_PROMPT_VERSION`,
+  `RANKING_MOOD_PROMPT_VERSION` in `moodGenerator.ts`) also invalidates moods; bump it when editing the prompt.
 - `src/cache/index.ts` — in-memory `TtlCache` instances for the live API: nowPlaying (30s), mood
   (24h, 200 keys; keyed by prompt version + model + track ID), art (24h, 20 keys). Not node-cache: it starts a timer at construction, which
   Workers forbids in global scope. Also an optional `DurableStore` (Workers KV binding `MOODS`)
@@ -97,6 +98,7 @@ The same core powers both. This split is the product's core idea — don't colla
 - **Workers**: secrets reach `process.env` via `nodejs_compat`, so `config.ts` works unchanged;
   `data/auth.json` is unavailable there. Import `dotenv` only in the Node entries
   (`src/index.ts`, `src/cli/index.ts`)
+- `generate` retries Spotify's 502/503/504 once after 3s (`src/cli/retry.ts`). Static-only: the live API doesn't retry.
 - `generate` keeps going when only the ranking fetch fails (ranking files stay as they were), and keeps the
   `ranking_moods` records in `snapshot.json` on runs that don't produce one (`--no-mood`, no LLM, zero tracks).
   `snapshot.json` is internal state (`schema_version`); it is not deployed to Pages.
@@ -107,9 +109,14 @@ The same core powers both. This split is the product's core idea — don't colla
   in v1.3.0; older refresh tokens lack it, so any failure there degrades to the old carry-forward,
   never an error. Static-only: don't add it to the live API.
 
+## Documentation
+
+README covers only getting started; details live in `docs/` (`static-mode`, `live-api`, `api`, `configuration`,
+`troubleshooting`, `privacy`, `design`). Keep each fact in one place.
+
 ## Environment variables
 
-See README for the full table. Required: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`,
+See `docs/configuration.md` for the full table. Required: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`,
 `SPOTIFY_REFRESH_TOKEN`. LLM settings are OPTIONAL — without them the app runs and simply omits
 the mood sentence. Resolution order is env → `data/auth.json`, so existing
 env-only deployments are unaffected.

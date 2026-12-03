@@ -21,7 +21,7 @@ export function sendLiveJson(c: Context, data: object): Response {
 }
 
 /**
- * エラー応答の `code`。文（error）は人向けで変わりうるので、利用側はこちらで分岐する。一覧は README にもある。
+ * エラー応答の `code`。文（error）は人向けで変わりうるので、利用側はこちらで分岐する。一覧は docs/api.md にもある。
  * /badge.svg・/embed は JSON を返せないので、X-Spotify-Embedded-Error に `rate_limited`（= rate_limited）か
  * `spotify_unavailable`（= それ以外のすべて）を入れる。
  */

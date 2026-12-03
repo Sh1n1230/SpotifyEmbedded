@@ -1344,10 +1344,10 @@ describe('ランキングのムード文の作り直しの条件は、文書と�
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   const ratio = `1/${RANKING_MOOD_REFRESH_DENOMINATOR}`;
 
-  it('README の設計メモ', () => {
-    const readme = read('../../README.md');
-    expect(readme).toContain(`${ratio} 以上`);
-    expect(readme).toContain(`5曲なら${rankingMoodRefreshThreshold(5)}曲`);
+  it('docs/design.md', () => {
+    const design = read('../../docs/design.md');
+    expect(design).toContain(`${ratio} 以上`);
+    expect(design).toContain(`5曲なら${rankingMoodRefreshThreshold(5)}曲`);
   });
 
   it('CLAUDE.md', () => {
