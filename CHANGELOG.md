@@ -16,6 +16,7 @@
 
 - Actions: ランキングの取得だけが失敗した回に、`ranking*.svg`・`top-tracks.json` / `.yaml` が公開ブランチから消え、`index.html` のランキングも消えていたのを直しました（#612）
 - Actions: `Update Spotify snapshot` を入力を変えずに手動実行すると、Variables の `RANKING_RANGE`・`RANKING_COUNT` が無視されていたのを直しました（#613）
+- `generate --page-count` を `--count` と違う値にしたとき、iframe 用ページのランキングのムード文を、ページに表示している曲から作るようにしました（#615）
 
 ### 改善
 

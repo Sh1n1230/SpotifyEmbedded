@@ -86,7 +86,7 @@ interface Snapshot {
   /** その曲を「再生中」として最後に観測した時刻（履歴由来なら聴き終えた時刻） */
   observed_at: string;
   /**
-   * ランキングのムード文と、その生成時点の上位曲。表示件数（count と extraCounts）ごとに1つ。Actions の実行ごとに
+   * ランキングのムード文と、その生成時点の上位曲。表示件数（count・extraCounts・pageCount）ごとに1つ。Actions の実行ごとに
    * LLM を呼ばないよう、顔ぶれが変わるまでここから使い回す。
    * これが導入される前のスナップショットには無い（v1.9 以前の単一の ranking_mood は根拠が上位10曲固定で、
    * 件数ごとの記録に当てはまらないので読まない。1回作り直すだけで済む）。
@@ -152,8 +152,10 @@ export async function generate(options: GenerateOptions): Promise<void> {
   if (new Set([options.count, ...extraCounts]).size !== extraCounts.length + 1) {
     throw new Error('--extra-counts には --count と異なる件数を、重複なく指定してください。');
   }
-  // 1つ目が ranking.svg（count 件）。top-tracks.json・index.html のムード文もこれ
+  // 1つ目が ranking.svg（count 件）。top-tracks.json のムード文もこれ
   const rankingCounts = [options.count, ...extraCounts];
+  // ムード文は、画像と iframe 用ページの件数ごとに、そこに出す曲から作る（ページだけの件数もある。重複は1つ）
+  const moodCounts = [...new Set([...rankingCounts, pageCount])];
   for (const [flag, value] of [
     ['--count', options.count],
     ['--page-count', pageCount],
@@ -238,7 +240,7 @@ export async function generate(options: GenerateOptions): Promise<void> {
     fetchedTopTracks && wantMood && fetchedTopTracks.tracks.length > 0
       ? timed('ランキングのムード文', () =>
           Promise.all(
-            rankingCounts.map((count) =>
+            moodCounts.map((count) =>
               resolveRankingMood(
                 fetchedTopTracks.range,
                 fetchedTopTracks.tracks,
@@ -258,7 +260,7 @@ export async function generate(options: GenerateOptions): Promise<void> {
   const shownRankingMoods = new Map<number, MoodResult | null>();
   if (fetchedTopTracks && rankingMoodResult !== undefined) {
     rankingMoods = rankingMoodResult.filter((record) => record !== null);
-    rankingCounts.forEach((count, i) => shownRankingMoods.set(count, rankingMoodResult[i]?.mood ?? null));
+    moodCounts.forEach((count, i) => shownRankingMoods.set(count, rankingMoodResult[i]?.mood ?? null));
     fetchedTopTracks.mood = shownRankingMoods.get(options.count) ?? null;
   }
 
@@ -334,6 +336,14 @@ export async function generate(options: GenerateOptions): Promise<void> {
   write(outputs, 'last-played.json', JSON.stringify(lastPlayed, null, 2) + '\n');
   write(outputs, 'last-played.yaml', toYaml(lastPlayed));
 
+  // ページのムード文は、ページに出す件数のもの。ランキングを取れなかった回は、その件数の前回の記録を使う
+  const pageMood =
+    pageCount === options.count
+      ? (topTracks?.mood ?? null)
+      : fetchedTopTracks
+        ? (shownRankingMoods.get(pageCount) ?? null)
+        : (rankingMoods.find((r) => r.count === pageCount && r.range === topTracks?.range)?.mood ?? null);
+
   // iframe 用ページ（ホバー・Spotifyリンクが効く）。both のときはライトを -light に分ける
   // （SVG と同じ命名）。単独指定のときは今までどおり index.html だけ
   for (const theme of themes) {
@@ -342,7 +352,7 @@ export async function generate(options: GenerateOptions): Promise<void> {
       theme === 'light' && options.theme === 'both' ? 'index-light.html' : 'index.html',
       renderEmbedPage({
         nowPlaying: snapshotToResponse(snapshot, nowPlaying),
-        topTracks,
+        topTracks: topTracks ? { ...topTracks, mood: pageMood } : null,
         state: snapshot.state,
         since: snapshot.observed_at,
         observedTime: true,
