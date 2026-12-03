@@ -1,24 +1,14 @@
 /**
  * ムード文に使う LLM の設定（送り先・API キー・モデル）を決める。
  *
- * - 送り先: LLM_BASE_URL（別名 OPENAI_BASE_URL・data/auth.json）。無ければ、API キーをどの名前で
- *   読んだかで決める（OPENAI_API_KEY なら OpenAI）。別のサービスのキーを既定の Gemini に送らないため
+ * - 送り先: LLM_BASE_URL（または data/auth.json）。無ければ既定の Gemini
  * - モデル: LLM_MODEL。無ければ送り先のプリセットの既定のモデル。プリセットに無い送り先では、
  *   別のサービスのモデル名を送らないよう、未設定として扱う
  * - API キー: ローカルのサーバー（Ollama など）では無くてもよい
  */
-import { authValueEnvName, resolveAuthValue } from '../authStore.js';
+import { resolveAuthValue } from '../authStore.js';
 import { isLocalLlmEndpoint, llmBaseUrlProblem } from './endpoint.js';
 import { DEFAULT_BASE_URL, DEFAULT_MODEL, PROVIDERS } from './providers.js';
-
-/** API キーの別名と、LLM_BASE_URL が無いときの送り先 */
-const KEY_ALIAS_BASE_URLS: Record<string, string> = {
-  OPENAI_API_KEY: 'https://api.openai.com/v1',
-  OPENROUTER_API_KEY: 'https://openrouter.ai/api/v1',
-  GROQ_API_KEY: 'https://api.groq.com/openai/v1',
-  GEMINI_API_KEY: DEFAULT_BASE_URL,
-  GOOGLE_API_KEY: DEFAULT_BASE_URL,
-};
 
 export interface LlmSettings {
   baseUrl: string;
@@ -38,9 +28,8 @@ function normalize(url: string): string {
 
 export function resolveLlm(): LlmResolution {
   const apiKey = resolveAuthValue('llmApiKey') ?? null;
-  const keyName = authValueEnvName('llmApiKey');
   const explicitBaseUrl = resolveAuthValue('llmBaseUrl');
-  const baseUrl = explicitBaseUrl ?? (keyName ? KEY_ALIAS_BASE_URLS[keyName] : undefined) ?? DEFAULT_BASE_URL;
+  const baseUrl = explicitBaseUrl ?? DEFAULT_BASE_URL;
 
   // キーが無くてよいのは、送り先を明示したローカルのサーバーだけ
   if (!apiKey && !(explicitBaseUrl && isLocalLlmEndpoint(explicitBaseUrl))) return { kind: 'unconfigured' };
@@ -73,18 +62,6 @@ export function currentLlmModel(): string | null {
 /** ムード文を生成できる状態か。 */
 export function hasLlmConfigured(): boolean {
   return resolveLlm().kind === 'ready';
-}
-
-/**
- * GOOGLE_API_KEY を LLM のキーとして読んでいるときの案内。この名前は Maps・YouTube など Gemini 以外の
- * Google API でも使われるので、意図せずムード文の生成が始まったときに、起動時のログで分かるようにする。
- */
-export function llmKeyNotice(): string | null {
-  if (authValueEnvName('llmApiKey') !== 'GOOGLE_API_KEY') return null;
-  return (
-    'GOOGLE_API_KEY を LLM（Gemini）の API キーとして使い、ムード文を生成します。' +
-    'ほかの Google API 用のキーの場合は、LLM_API_KEY か GEMINI_API_KEY に Gemini のキーを設定してください。'
-  );
 }
 
 /** ムード文の生成のパラメータの既定値と、受け付ける範囲 */

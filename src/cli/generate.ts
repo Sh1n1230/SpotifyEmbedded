@@ -20,7 +20,7 @@ import {
 import { MOOD_PROMPT_VERSION } from '../llm/moodGenerator.js';
 import { resolveRankingMood, type RankingMoodRecord } from '../core/rankingMood.js';
 import { retryTransientSpotifyError } from './retry.js';
-import { llmKeyNotice, resolveLlm } from '../llm/settings.js';
+import { resolveLlm } from '../llm/settings.js';
 import { missingAuthValues } from '../authStore.js';
 import { isTopTracksRange } from '../core/topTracksParams.js';
 import { VERSION } from '../version.js';
@@ -173,8 +173,6 @@ export async function generate(options: GenerateOptions): Promise<void> {
   const llm = options.skipMood ? null : resolveLlm();
   if (llm?.kind === 'unconfigured') console.log('LLM が未設定のため、ムード文なしで生成します');
   if (llm?.kind === 'invalid') console.warn(`LLM の設定に誤りがあるため、ムード文なしで生成します: ${llm.problem}`);
-  const notice = llm ? llmKeyNotice() : null;
-  if (notice) console.log(notice);
   const wantMood = llm?.kind === 'ready';
 
   const previous = readSnapshot(outDir);

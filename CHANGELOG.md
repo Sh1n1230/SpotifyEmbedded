@@ -10,6 +10,8 @@
 
 ### アップグレード時に確かめること
 
+- LLM の設定の別名を読まなくなりました。`OPENAI_API_KEY`・`OPENROUTER_API_KEY`・`GROQ_API_KEY`・`GEMINI_API_KEY`・`GOOGLE_API_KEY` は `LLM_API_KEY` に、`OPENAI_BASE_URL` は `LLM_BASE_URL` に、`GROQ_MODEL` は `LLM_MODEL` に書き換えてください。送り先をキーの名前から決めることもなくなったので、Gemini 以外では `LLM_BASE_URL` と `LLM_MODEL` も設定してください（無いとムード文なしになるか、失敗します）（#608）
+- `NOW_PLAYING_CACHE_SECONDS` を無くし、ライブAPIのキャッシュは30秒に固定しました。設定が残っていても何も起きません（#608）
 - YAML での出力を削除しました。静的モードの `now-playing.yaml`・`top-tracks.yaml`・`last-played.yaml` と、ライブAPIの `?format=yaml`（`Accept: application/yaml`）が無くなります。同じ内容の JSON を使ってください（Hugo・Jekyll のデータファイルは JSON も読めます）。`?format=yaml` には JSON を返します（#608）
 - `Dockerfile` を削除しました。ライブAPIは Cloudflare Workers（推奨）か Node.js（`npm run build` の後に `npm start`）で動かしてください。コンテナで動かす場合は、ご自身の Dockerfile を用意してください（#608）
 

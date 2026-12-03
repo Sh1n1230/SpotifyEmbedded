@@ -65,7 +65,7 @@ export const TRACK_SUMMARY_KEYS = [
 /** `TopTrackEntry` は `TrackSummary` に rank と genres を足したもの。 */
 export const TOP_TRACK_ENTRY_KEYS = [...TRACK_SUMMARY_KEYS, 'genres', 'rank'].sort();
 
-/** LLM の設定を読みうる環境変数（別名を含む）。テストごとに全部潰す。 */
+/** LLM の設定を読みうる環境変数（以前の別名を含む）。テストごとに全部潰す。 */
 export const LLM_ENV_NAMES = [
   'LLM_API_KEY',
   'OPENAI_API_KEY',

@@ -423,19 +423,16 @@ npm start
 | `SPOTIFY_CLIENT_SECRET` | ✓ | — | Spotify アプリケーションの Client Secret |
 | `SPOTIFY_REFRESH_TOKEN` | ✓ | — | `npm run setup` で取得したリフレッシュトークン |
 | `LLM_API_KEY` | | — | LLM の API キー（未設定時はムード文を省略して動作） |
-| `LLM_BASE_URL` | | キー名から推定 | OpenAI 互換エンドポイント（末尾の `/chat/completions` は不要、`https://` 必須） |
+| `LLM_BASE_URL` | | Gemini のエンドポイント | OpenAI 互換エンドポイント（末尾の `/chat/completions` は不要、`https://` 必須） |
 | `LLM_MODEL` | | Gemini は `gemini-3.1-flash-lite` | 使用モデル名（Gemini 以外のプロバイダでは設定必須） |
 | `LLM_MAX_TOKENS` | | `80` | ムード文生成時の最大トークン数（16〜4096） |
 | `LLM_TEMPERATURE` | | `0.7` | ムード文生成時の temperature（0〜2） |
-| `NOW_PLAYING_CACHE_SECONDS` | | `30` | ライブAPIのメモリキャッシュ保持秒数（5〜300） |
 | `SPOTIFY_REDIRECT_URI` | | `http://127.0.0.1:<PORT>/auth/callback` | 認可コールバック先 URI |
 | `PORT` | | `3000` | サーバーの待受ポート番号（Node.js 版） |
 | `HOST` | | 全インターフェース | 待ち受けホスト（Node.js 版） |
 | `CORS_ORIGIN` | | `*` | 許可するオリジン（カンマ区切りで複数指定可、本番環境では限定を推奨） |
 | `TRUSTED_PROXY_HEADER` | | — | リバースプロキシ配下でのクライアント IP 参照ヘッダー |
 | `AUTH_STORE_PATH` | | `data/auth.json` | 認証情報のファイル保存先パス |
-
-`LLM_API_KEY` には `OPENAI_API_KEY`、`GEMINI_API_KEY`、`GOOGLE_API_KEY`、`GROQ_API_KEY`、`OPENROUTER_API_KEY` の名称も利用可能です。`LLM_BASE_URL` が未指定の場合は、指定された環境変数名に基づいて接続先エンドポイントが自動選択されます。
 
 ---
 

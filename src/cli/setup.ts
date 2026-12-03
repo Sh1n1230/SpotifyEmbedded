@@ -15,7 +15,6 @@ import { resolve } from 'node:path';
 import {
   AUTH_ENV,
   AUTH_FIELDS,
-  authEnvNames,
   authStorePath,
   resolveAuthValue,
   saveStoredAuth,
@@ -582,7 +581,7 @@ function resultPage(message: string, ok: boolean): string {
  *
  * 値が空文字の場合は「明示的に消す」という意味なので、行そのものを削除する。
  * 環境変数は data/auth.json より優先されるため、ここを残すと入れ替えたはずの
- * 古いキーが生き続けてしまう。別名（GROQ_API_KEY など）も読まれるので、消すときは別名の行も消す。
+ * 古いキーが生き続けてしまう。
  *
  * @returns 削除した行の変数名
  */
@@ -603,11 +602,10 @@ export function upsertEnvFile(path: string, values: StoredAuth): string[] {
     if (value === undefined) continue;
 
     if (value === '') {
-      for (const name of authEnvNames(field)) {
-        const before = lines.length;
-        lines = lines.filter((line) => !definesEnv(line, name));
-        if (lines.length < before) removed.push(name);
-      }
+      const name = AUTH_ENV[field];
+      const before = lines.length;
+      lines = lines.filter((line) => !definesEnv(line, name));
+      if (lines.length < before) removed.push(name);
       continue;
     }
 
