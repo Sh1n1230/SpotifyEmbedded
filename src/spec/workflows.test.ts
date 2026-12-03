@@ -182,6 +182,36 @@ describe('ワークフローの細かな約束', () => {
     expect(read('update-spotify.yml')).not.toMatch(/git show[^\n]*>\s*out\/snapshot\.json/);
   });
 
+  it('update-spotify.yml は、ランキングの取得に失敗した回のために前回のランキングのファイルも復元する', () => {
+    const restore = loadWorkflow('update-spotify.yml').jobs['update']!.steps.find((step) =>
+      step.run?.includes('FETCH_HEAD')
+    );
+
+    for (const name of ['snapshot.json', 'top-tracks.json', 'top-tracks.yaml', 'ranking.svg', 'ranking-light.svg']) {
+      expect(restore?.run).toContain(name);
+    }
+    for (const name of ['ranking-top$n.svg', 'ranking-top$n-light.svg']) expect(restore?.run).toContain(name);
+    expect(read('update-spotify.yml')).not.toMatch(/git show[^\n]*>\s*"?out\//);
+  });
+
+  // 式の側（default を読み飛ばす）は static-generate.test.ts で確かめている
+  it('update-spotify.yml の手動実行は、入力を変えなければ Variables を使う', () => {
+    const workflow = yaml.load(read('update-spotify.yml')) as {
+      on: { workflow_dispatch: { inputs: Record<string, { default: unknown; options?: string[] }> } };
+    };
+    const { range, count, extra_counts: extraCounts } = workflow.on.workflow_dispatch.inputs;
+
+    expect(range?.default).toBe('default');
+    expect(range?.options).toContain('default');
+    expect(count?.default).toBe('');
+    expect(extraCounts?.default).toBe('');
+  });
+
+  it('release.yml の SBOM は、タグのコミットの package-lock.json から作る', () => {
+    expect(read('release.yml')).toContain('npm sbom --sbom-format spdx --package-lock-only');
+    expect(read('release.yml')).not.toContain('dependency-graph/sbom');
+  });
+
   it('update-spotify.yml の定期実行は、混みやすい毎時0分・30分を避ける', () => {
     const workflow = yaml.load(read('update-spotify.yml')) as { on: { schedule: { cron: string }[] } };
 

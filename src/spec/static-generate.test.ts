@@ -1175,7 +1175,7 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
       on: { schedule?: { cron: string }[] };
       concurrency: { 'cancel-in-progress': boolean };
       permissions: Record<string, string>;
-      jobs: Record<string, { steps: Step[]; permissions?: Record<string, string>; 'timeout-minutes'?: number }>;
+      jobs: Record<string, { steps: Step[]; env?: Record<string, string>; permissions?: Record<string, string>; 'timeout-minutes'?: number }>;
     }
 
     const workflow = yaml.load(
@@ -1193,9 +1193,10 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
     it('定期実行の期間と件数は、リポジトリの Variables で変えられる（手動実行の入力 > Variables > 既定値）', () => {
       const env = must(steps.find((step) => step.name === 'Generate'), 'Generate ステップ').env ?? {};
 
-      expect(env['RANGE']).toBe("${{ inputs.range || vars.RANKING_RANGE || 'short_term' }}");
+      expect(env['RANGE']).toBe("${{ (inputs.range != 'default' && inputs.range) || vars.RANKING_RANGE || 'short_term' }}");
       expect(env['COUNT']).toBe("${{ inputs.count || vars.RANKING_COUNT || '5' }}");
-      expect(env['EXTRA_COUNTS']).toBe("${{ inputs.extra_counts || vars.RANKING_EXTRA_COUNTS || '' }}");
+      // 復元のステップも使うので、ジョブの env にある
+      expect(must(workflow.jobs['update'], 'ジョブ update').env?.['EXTRA_COUNTS']).toBe("${{ inputs.extra_counts || vars.RANKING_EXTRA_COUNTS || '' }}");
     });
 
     it('定期実行のスケジュールが設定されている', () => {
@@ -1213,7 +1214,7 @@ describe('要件4: GitHub Actions から定期的にランキング画像を更�
     });
 
     it('生成ステップに Spotify の資格情報が渡っている', () => {
-      const env = steps.find((step) => (step.run ?? '').includes('generate'))?.env ?? {};
+      const env = must(steps.find((step) => step.name === 'Generate'), 'Generate ステップ').env ?? {};
       for (const name of [
         'SPOTIFY_CLIENT_ID',
         'SPOTIFY_CLIENT_SECRET',
