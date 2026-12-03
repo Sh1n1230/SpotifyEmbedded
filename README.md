@@ -65,6 +65,8 @@ cd SpotifyEmbedded
 npm ci --ignore-scripts
 ```
 
+アプリを所有する Spotify アカウントには、有効な **Premium** 契約が必要です。契約が切れるとアプリは停止し、再契約すると再開します。また、1つのアプリを利用できるのは最大5人です（Development Mode の条件。[Quota modes](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)、[移行ガイド](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide)。2026-12-03 確認）。
+
 続いて [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) でアプリケーションを作成します（API の選択画面では **Web API** を選択します）。作成後、**Settings → Redirect URIs** に次の URI を登録します。
 
 ```
@@ -452,7 +454,7 @@ GitHub Actions の `Update Spotify snapshot` が失敗する、またはライ�
 
 ### 認可完了後に 403 Forbidden となる
 
-新しく作成した Spotify アプリケーションは Development Mode（開発モード）で動作します。このモードでは、Spotify Developer Dashboard の **User Management** に登録された Spotify アカウントのみが API を利用できます（[Quota modes](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)）。アプリを作成したアカウントと音楽を再生するアカウントが異なる場合は、再生側のアカウントを User Management に追加してください。
+新しく作成した Spotify アプリケーションは Development Mode（開発モード）で動作します。このモードでは、Spotify Developer Dashboard の **User Management** に登録された Spotify アカウントのみが API を利用できます（[Quota modes](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)）。アプリを作成したアカウントと音楽を再生するアカウントが異なる場合は、再生側のアカウントを User Management に追加してください（登録できるのは最大5人です）。登録済みでも利用できない場合は、アプリの所有者の Premium 契約が有効かも確認してください（契約が無いとアプリは動作しません。このときに返るステータスコードは公式文書に記載がありません）。
 
 ### ムード文が生成されない
 
