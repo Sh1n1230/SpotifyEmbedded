@@ -85,14 +85,17 @@ Dependabot（`.github/dependabot.yml`）は npm の minor / patch を1つの PR 
 
 脆弱性はメジャーかどうかに関係なく、Dependabot alerts（有効）で通知されます。
 
-## リポジトリの設定（2026-11-04 時点）
+## リポジトリの設定（2026-12-05 時点）
 
 | 項目 | 状態 |
 |---|---|
-| main のブランチ保護 | ルールセット「protect main」で、削除と force push を禁止し、`security`・`validate (22/24/26)`・`workers-bundle`・`package (22/24/26)`・`actionlint` の通過を必須にする（`validate (26)`・`package (26)`・`actionlint` はこの変更で足したジョブなので、ルールセットにも加える）。例外なし。CI の Node のバージョンやジョブ名を変えるときは、ルールセットの必須チェックも更新する |
+| main のブランチ保護 | ルールセット「protect main」で、削除と force push を禁止し、`validate (22/24/26)`・`workers-bundle`・`package (22/24/26)`・`actionlint` の通過と、CodeQL の結果に high 以上のセキュリティの検出が無いこと（Require code scanning results）を必須にする。例外なし。CI の Node のバージョンやジョブ名を変えるときは、ルールセットの必須チェックも更新する |
 | Environment `cloudflare`（Workers へのデプロイ） | 承認の必須・ブランチの制限なし |
 | Environment `github-pages` | デプロイできるブランチを限定 |
-| Dependabot alerts | 有効（security updates の自動 PR は無効） |
+| Dependabot alerts / security updates | どちらも有効 |
+| Code scanning | CodeQL の default setup（actions・JavaScript/TypeScript。PR と週に1回） |
+| Secret scanning / push protection | どちらも有効 |
+| Aikido（GitHub App） | このリポジトリに導入。スキャナーの結果をまとめてトリアージする |
 | Private vulnerability reporting | 有効 |
 
 ## リリース
