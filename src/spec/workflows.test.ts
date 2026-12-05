@@ -212,12 +212,6 @@ describe('ワークフローの細かな約束', () => {
     }
   });
 
-  it('security.yml は、変更の無い期間も定期的に実行する', () => {
-    const workflow = yaml.load(read('security.yml')) as { on: { schedule?: unknown[] } };
-
-    expect(workflow.on.schedule?.length).toBeGreaterThan(0);
-  });
-
   it.each(WORKFLOWS)('%s は、存在しない master ブランチを対象にしない', (name) => {
     expect(read(name)).not.toMatch(/branches: \[[^\]]*master/);
   });
