@@ -4,7 +4,7 @@ Spotify で聴いている曲に、AI が一言を添えるカードを作り、
 
 <table align="center">
   <tr>
-    <td align="center" valign="top">
+    <td align="center" valign="middle">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="https://sh1n1230.github.io/SpotifyEmbedded/now-playing.svg">
         <img src="https://sh1n1230.github.io/SpotifyEmbedded/now-playing-light.svg" alt="Now Playing" width="400">
