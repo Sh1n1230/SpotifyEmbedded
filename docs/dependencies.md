@@ -5,11 +5,11 @@
 
 いずれも devDependencies 経由で、Workers のバンドルには入らない。
 
-最終確認: 2026-12-03（`npm ls minimatch source-map-js ws` で、下の表の経由と版を確かめた）
+最終確認: 2026-12-05（`npm ls minimatch source-map-js ws` で、下の表の経由と版を確かめた）
 
 | 対象 | 固定する版 | 理由 | 経由する依存 | 外せる条件 |
 |---|---|---|---|---|
-| `minimatch` | 11.0.9 | GHSA-cf2h-pxjq-68xw（11.0.7 で修正）、GHSA-c859-jr93-m5j4・GHSA-hqmv-qgp3-jx75（11.0.8 で修正）。Dependabot alert #10・#12。以前は globparts の増幅による DoS（alert #6） | `eslint`・`@eslint/config-array` が `^11.0.5`、`@typescript-eslint/typescript-estree` が `^10.2.2` を要求 | 経由するすべての依存の要求範囲が `^11.0.8` 以上になったとき |
+| `minimatch` | 11.0.10 | GHSA-3924-r96c-gp9w（11.0.10 で修正）、GHSA-cf2h-pxjq-68xw（11.0.7 で修正）、GHSA-c859-jr93-m5j4・GHSA-hqmv-qgp3-jx75（11.0.8 で修正）。Dependabot alert #10・#12・#14。以前は globparts の増幅による DoS（alert #6） | `eslint`・`@eslint/config-array` が `^11.0.5`、`@typescript-eslint/typescript-estree` が `^11.0.1` を要求 | 経由するすべての依存の要求範囲が `^11.0.10` 以上になったとき |
 | `source-map-js` | 1.2.2 | GHSA-68fv-2mgg-jv7q（1.2.1 以前）。#24 / #26 で導入 | `css-tree`（jsdom）・`magicast`（@vitest/coverage-v8）が `^1.2.1` を要求。`postcss`（vite）は `^1.2.2` | 経由するすべての依存の要求範囲が `^1.2.2` 以上になったとき |
 | `ws` | 8.23.0 | GHSA-37g9-w4hg-h9qr（Pong の自動応答によるメモリ枯渇、8.23.0 で修正） | `miniflare`（wrangler）が `8.21.0` に固定 | `miniflare` が 8.23.0 以上を要求するようになったとき |
 
