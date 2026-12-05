@@ -89,7 +89,7 @@ Dependabot（`.github/dependabot.yml`）は npm の minor / patch を1つの PR 
 
 | 項目 | 状態 |
 |---|---|
-| main のブランチ保護 | ルールセット「protect main」で、削除と force push を禁止し、`validate (22/24/26)`・`workers-bundle`・`package (22/24/26)`・`actionlint` の通過と、CodeQL の結果に high 以上のセキュリティの検出が無いこと（Require code scanning results）を必須にする。例外なし。CI の Node のバージョンやジョブ名を変えるときは、ルールセットの必須チェックも更新する |
+| main のブランチ保護 | ルールセット「protect main」で、削除と force push を禁止し、`validate (22/24/26)`・`workers-bundle`・`package (22/24/26)`・`actionlint`・`Aikido Security: check code`（発行元を Aikido の GitHub App に限定）の通過と、CodeQL の結果に high 以上のセキュリティの検出が無いこと（Require code scanning results）を必須にする。例外なし。CI の Node のバージョンやジョブ名を変えるときは、ルールセットの必須チェックも更新する |
 | Environment `cloudflare`（Workers へのデプロイ） | 承認の必須・ブランチの制限なし |
 | Environment `github-pages` | デプロイできるブランチを限定 |
 | Dependabot alerts / security updates | どちらも有効 |
