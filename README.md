@@ -2,19 +2,24 @@
 
 Spotify で聴いている曲に、AI が一言を添えるカードを作り、GitHub の README や Web サイトに埋め込むツールです。自分のアカウントで動かします。
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://sh1n1230.github.io/SpotifyEmbedded/now-playing.svg">
-    <img src="https://sh1n1230.github.io/SpotifyEmbedded/now-playing-light.svg" alt="Now Playing" width="500">
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://sh1n1230.github.io/SpotifyEmbedded/ranking.svg">
-    <img src="https://sh1n1230.github.io/SpotifyEmbedded/ranking-light.svg" alt="Top Tracks" width="500">
-  </picture>
-</p>
+<table align="center">
+  <tr>
+    <td align="center" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://sh1n1230.github.io/SpotifyEmbedded/now-playing.svg">
+        <img src="https://sh1n1230.github.io/SpotifyEmbedded/now-playing-light.svg" alt="Now Playing" width="400">
+      </picture>
+      <br><sub>再生中の曲（止めているときは最後に聴いた曲）</sub>
+    </td>
+    <td align="center" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://sh1n1230.github.io/SpotifyEmbedded/ranking.svg">
+        <img src="https://sh1n1230.github.io/SpotifyEmbedded/ranking-light.svg" alt="Top Tracks" width="400">
+      </picture>
+      <br><sub>よく聴いている曲のランキング</sub>
+    </td>
+  </tr>
+</table>
 
 <p align="center"><sub>作者の Spotify のデータから、静的モードで生成した実物です。</sub></p>
 
