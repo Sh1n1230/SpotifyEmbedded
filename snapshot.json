@@ -1,0 +1,58 @@
+{
+  "state": "recent",
+  "track": {
+    "id": "2CFsjQ7l5naH1TDFchGMgy",
+    "name": "MSG (feat. SZA)",
+    "artist": "Don Toliver, SZA",
+    "album": "NITROUS",
+    "album_art_url": "https://i.scdn.co/image/ab67616d0000b2737daa0908e25a26eb577f6f26",
+    "duration_ms": 160000,
+    "explicit": true,
+    "popularity": null,
+    "spotify_url": "https://open.spotify.com/track/2CFsjQ7l5naH1TDFchGMgy",
+    "preview_url": null
+  },
+  "mood": {
+    "text": "ラテンなビートに揺れるリラックスした気分のようです",
+    "generated_at": "2026-12-05T16:30:47.968Z",
+    "model": "qwen/qwen3.8-27b"
+  },
+  "observed_at": "2026-12-05T13:51:35.588Z",
+  "mood_prompt_version": 2,
+  "ranking_moods": [
+    {
+      "range": "short_term",
+      "count": 5,
+      "track_ids": [
+        "7efEmmrLI7aSPzi8m6gg9k",
+        "4tocSkaXR2pd43y3Pu2Nm1",
+        "6P9tyHxFUy3chrOlwNsdf6",
+        "6CU9Y4Sq2hOz2EqWjJIY71",
+        "6wD0h4Pl0W4LYnYY2So0MZ"
+      ],
+      "mood": {
+        "text": "最近、ダープなグルーヴに浸っているようです",
+        "generated_at": "2026-12-03T13:45:54.773Z",
+        "model": "qwen/qwen3.8-27b"
+      },
+      "prompt_version": 1
+    },
+    {
+      "range": "short_term",
+      "count": 3,
+      "track_ids": [
+        "7efEmmrLI7aSPzi8m6gg9k",
+        "6wD0h4Pl0W4LYnYY2So0MZ",
+        "4tocSkaXR2pd43y3Pu2Nm1"
+      ],
+      "mood": {
+        "text": "最近はずっとG PLANTSのグルービーなトラックに浸っているようです",
+        "generated_at": "2026-12-05T16:30:47.874Z",
+        "model": "qwen/qwen3.8-27b"
+      },
+      "prompt_version": 1
+    }
+  ],
+  "schema_version": 1,
+  "generator_version": "1.11.0"
+}
