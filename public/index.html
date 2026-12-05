@@ -73,6 +73,24 @@
       color: #111;
     }
 
+    /* ── /embed への移動 ───────────────────────────── */
+    #embed-link {
+      display: inline-block;
+      margin-top: 2rem;
+      padding: 0.6rem 1.2rem;
+      border-radius: 999px;
+      background: #111;
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    #embed-link:focus-visible {
+      outline: 2px solid #111;
+      outline-offset: 2px;
+    }
+
     #status-msg {
       font-size: 0.85rem;
       color: #6b7681;
@@ -91,6 +109,9 @@
     <p id="mood-text"></p>
     <p id="status-msg" role="status"></p>
   </section>
+
+  <!-- iframe で埋め込むときのページ。デモ画面と同じ曲を、カードの見た目で表示する -->
+  <a id="embed-link" href="/embed">カードで見る（/embed）</a>
 
   <script src="/demo.js" defer></script>
 </body>
