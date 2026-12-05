@@ -23,6 +23,8 @@ Spotify で聴いている曲に、AI が一言を添えるカードを作り、
 
 <p align="center"><sub>作者の Spotify のデータから、静的モードで生成した実物です。</sub></p>
 
+<p align="center"><a href="https://spotify-embedded.sh1n1230.workers.dev/embed">:zap: 今聴いている曲をライブAPIモードで見る</a><br><sub>Cloudflare Workers で動かしている作者の環境です。開いている間、曲が変わると表示も自動で切り替わります。</sub></p>
+
 [![CI](https://github.com/Sh1n1230/SpotifyEmbedded/actions/workflows/ci.yml/badge.svg)](https://github.com/Sh1n1230/SpotifyEmbedded/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/Sh1n1230/SpotifyEmbedded)](LICENSE)
 [![Update Spotify snapshot](https://github.com/Sh1n1230/SpotifyEmbedded/actions/workflows/update-spotify.yml/badge.svg)](https://github.com/Sh1n1230/SpotifyEmbedded/actions/workflows/update-spotify.yml)
