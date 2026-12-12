@@ -1,0 +1,58 @@
+{
+  "state": "recent",
+  "track": {
+    "id": "16Z0an8D4BJNm3VbWWpTnv",
+    "name": "Past Won't Leave My Bed",
+    "artist": "Joji",
+    "album": "Past Won't Leave My Bed",
+    "album_art_url": "https://i.scdn.co/image/ab67616d0000b273a51d2c2b79d59becd0e48dcd",
+    "duration_ms": 166106,
+    "explicit": false,
+    "popularity": null,
+    "spotify_url": "https://open.spotify.com/track/16Z0an8D4BJNm3VbWWpTnv",
+    "preview_url": null
+  },
+  "mood": {
+    "text": "過去を引きずりながら、静かな夜を過ごしているようです",
+    "generated_at": "2026-12-12T18:50:15.680Z",
+    "model": "qwen/qwen3.8-27b"
+  },
+  "observed_at": "2026-12-12T12:37:02.839Z",
+  "mood_prompt_version": 2,
+  "ranking_moods": [
+    {
+      "range": "short_term",
+      "count": 5,
+      "track_ids": [
+        "7efEmmrLI7aSPzi8m6gg9k",
+        "6wD0h4Pl0W4LYnYY2So0MZ",
+        "2mlNgAeIBnL78ZriXgrRHz",
+        "6P9tyHxFUy3chrOlwNsdf6",
+        "0VXl4cbYCgvIZh4Bque6w3"
+      ],
+      "mood": {
+        "text": "最近、ダークでエモーショナルな音に浸っているようです",
+        "generated_at": "2026-12-11T09:39:00.392Z",
+        "model": "qwen/qwen3.8-27b"
+      },
+      "prompt_version": 1
+    },
+    {
+      "range": "short_term",
+      "count": 3,
+      "track_ids": [
+        "7efEmmrLI7aSPzi8m6gg9k",
+        "6wD0h4Pl0W4LYnYY2So0MZ",
+        "2mlNgAeIBnL78ZriXgrRHz"
+      ],
+      "mood": {
+        "text": "最近、少しだけ物憂げな気分に浸っているようです",
+        "generated_at": "2026-12-11T09:39:00.248Z",
+        "model": "qwen/qwen3.8-27b"
+      },
+      "prompt_version": 1
+    }
+  ],
+  "schema_version": 1,
+  "generator_version": "1.11.0"
+}

@@ -1,0 +1,20 @@
+{
+  "track": {
+    "id": "16Z0an8D4BJNm3VbWWpTnv",
+    "name": "Past Won't Leave My Bed",
+    "artist": "Joji",
+    "album": "Past Won't Leave My Bed",
+    "album_art_url": "https://i.scdn.co/image/ab67616d0000b273a51d2c2b79d59becd0e48dcd",
+    "duration_ms": 166106,
+    "explicit": false,
+    "popularity": null,
+    "spotify_url": "https://open.spotify.com/track/16Z0an8D4BJNm3VbWWpTnv",
+    "preview_url": null
+  },
+  "mood": {
+    "text": "過去を引きずりながら、静かな夜を過ごしているようです",
+    "generated_at": "2026-12-12T18:50:15.680Z",
+    "model": "qwen/qwen3.8-27b"
+  },
+  "played_at": "2026-12-12T12:37:02.839Z"
+}
