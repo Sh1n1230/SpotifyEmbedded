@@ -1,5 +1,10 @@
 # :headphones: SpotifyEmbedded
 
+> [!IMPORTANT]
+> SpotifyEmbedded の開発は終了しました。後継は [now-playing-embed](https://github.com/Sh1n1230/now-playing-embed) です。再生中の曲と最後に聴いた曲のカードだけに絞り、Spotify の規約に合わせて作り直しました。AI の一言とランキングは引き継いでいません。
+>
+> SpotifyEmbedded is no longer developed. Its successor is [now-playing-embed](https://github.com/Sh1n1230/now-playing-embed), a rewrite that follows Spotify's terms and only shows the track that is playing or was played last. AI comments and rankings were not carried over.
+
 Spotify で聴いている曲に、AI が一言を添えるカードを作り、GitHub の README や Web サイトに埋め込むツールです。自分のアカウントで動かします。
 
 <table align="center">
